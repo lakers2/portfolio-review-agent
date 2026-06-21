@@ -21,6 +21,26 @@ docs/next-todos.md
 
 ## Quick Start
 
+From a fresh machine:
+
+```bash
+git clone <your-repo-url>
+cd portfolio-review-agent
+python3 -m venv .venv
+.venv/bin/python -m pip install --upgrade pip
+.venv/bin/python -m pip install -e .
+.venv/bin/python -m unittest discover -s tests
+.venv/bin/python scripts/serve_api.py
+```
+
+Then open:
+
+```text
+http://127.0.0.1:8090/review
+```
+
+Local account data, generated reviews, Deep Research results, virtualenvs, and browser/test artifacts are intentionally ignored by git. They stay on each machine under `runs/`, `.venv/`, `.playwright-cli/`, `build/`, and `output/`.
+
 ```bash
 .venv/bin/python -m unittest discover -s tests
 .venv/bin/python scripts/sync_portfolio_snapshot.py --broker moomoo --account-mode real_readonly_moomoo --write-ledger
@@ -64,6 +84,6 @@ runs/portfolio_reviews/<review_id>/report.md
 - Daily portfolio review artifacts are generated.
 - Thesis registry, source ingestion with URL fetch/extraction and deduplication, manual information import with impact classification, evidence queue, action statuses, research task queue for company/sector/portfolio/peer-group/ETF questions, research task source ingestion, research memos with hypothesis checks/evidence quality/citations, strategy ideas with type-specific checklists/lifecycle/conflict detection/decision-needed queue, latest portfolio-impact evaluation, target-weight risk simulation, configurable risk policy, market-data adapter boundary with explicit unavailable states, decision log, review-complete acknowledgements, company/theme/research/strategy dossier aggregation, company summary versioning with change explanations, theme summary versioning with change explanations, review trends, ETF/proxy risk analytics, risk checks, information impact matching, thesis update suggestions, suggested action drafts, API, dashboard, and daily cycle are implemented.
 - Manual CSV/JSON snapshot import fallback is implemented.
-- Current automated baseline: `74 tests OK`.
+- Current automated baseline: `98 tests OK`.
 - All actions are non-executable drafts.
 - Live trading remains forbidden.
