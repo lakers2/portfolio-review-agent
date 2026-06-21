@@ -1,0 +1,11 @@
+{
+  "risk_policy": {
+    "max_single_position_weight_warn": 0.2,
+    "max_theme_weight_warn": 0.45,
+    "max_option_premium_exposure_warn": 0.03,
+    "min_cash_weight_warn": 0.05,
+    "stale_thesis_days_warn": 30,
+    "option_expiration_days_warn": 14,
+    "missing_thesis_warn": true
+  }
+}

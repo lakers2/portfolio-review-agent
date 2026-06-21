@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.DS_Store
+.playwright-cli/
+build/
+dist/
+output/
+runs/
+*.db
+*.sqlite
+*.sqlite3
+data/*.local.json
+data/*.private.json

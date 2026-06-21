@@ -1,0 +1,31 @@
+{
+  "theses": [
+    {
+      "base_case": [
+        "Data center demand remains resilient.",
+        "Margins remain healthy."
+      ],
+      "bear_case": [
+        "Export restrictions intensify.",
+        "AI capex cycle slows."
+      ],
+      "business_story": "Nvidia captures accelerator demand across cloud, enterprise AI, and software stack.",
+      "invalidation": [
+        "Data center growth materially slows.",
+        "Gross margin trend breaks."
+      ],
+      "last_reviewed_at": "2026-06-12T00:00:00Z",
+      "review_frequency": "weekly",
+      "role": "core",
+      "source_refs": [
+        "advisor_2026_06_12"
+      ],
+      "status": "active",
+      "symbol": "US.NVDA",
+      "thesis_id": "thesis_US_NVDA",
+      "time_horizon": "6-18 months",
+      "why_hold": "AI data center growth and strong ecosystem position."
+    }
+  ]
+}
+
