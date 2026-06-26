@@ -37,6 +37,7 @@ from portfolio_review_agent.dossier import (
 )
 from portfolio_review_agent.evidence_queue import list_evidence_items, update_evidence_status, upsert_evidence_item
 from portfolio_review_agent.information_import import build_information_analysis, write_information_analysis
+from portfolio_review_agent.information_inbox import build_account_information_impact
 from portfolio_review_agent.investment_suggestions import (
     build_investment_suggestion,
     build_suggestion_review_groups,
@@ -98,6 +99,7 @@ from portfolio_review_agent.theme_memory import (
     load_latest_theme_summary,
     update_theme_summaries_from_analysis,
 )
+from portfolio_review_agent.themes import normalize_theme_tags
 from portfolio_review_agent.thesis import load_thesis_registry, mark_thesis_reviewed, upsert_thesis
 from portfolio_review_agent.trade_journal import (
     build_trade_journal_entry,
@@ -108,6 +110,10 @@ from portfolio_review_agent.trade_journal import (
     write_trade_journal_entry,
 )
 from portfolio_review_agent.trends import build_review_trends
+
+
+class ReusableThreadingHTTPServer(ThreadingHTTPServer):
+    allow_reuse_address = True
 
 
 class PortfolioReviewApi:
@@ -337,6 +343,98 @@ class PortfolioReviewApi:
                     "investment_suggestion_paths": investment_suggestion_paths,
                 }
             )
+        if path == "/v1/portfolio-review/information/inbox":
+            if not (payload.get("content") or payload.get("title") or payload.get("url")):
+                return error(HTTPStatus.BAD_REQUEST, "INVALID_INFORMATION_INBOX", "content/title/url is required")
+            source_type = str(payload.get("source_type", "incoming_information"))
+            tags = payload_list(payload.get("tags") or payload.get("tag")) or []
+            if payload.get("fetch_url", bool(payload.get("url") and not payload.get("content"))) and payload.get("url"):
+                source = build_url_source_item(
+                    url=str(payload["url"]),
+                    source_type=source_type,
+                    title=str(payload.get("title", "")),
+                    author=str(payload.get("author", "")),
+                    published_at=str(payload.get("published_at", "")),
+                    tags=tags,
+                )
+                if payload.get("content"):
+                    source["manual_note"] = str(payload.get("content", ""))
+            else:
+                source = build_source_item(
+                    source_type=source_type,
+                    title=str(payload.get("title", "")),
+                    url=str(payload.get("url", "")),
+                    content=str(payload.get("content", "")),
+                    author=str(payload.get("author", "")),
+                    published_at=str(payload.get("published_at", "")),
+                    tags=tags,
+                )
+            source_path = write_source_item(source, Path(self.runs_root) / "sources")
+            latest_review = load_latest_review_payload(self.runs_root)
+            account_impact = build_account_information_impact(source, latest_review)
+            sector_tags = normalize_theme_tags(payload_list(payload.get("sector_tags") or payload.get("sector_tag")) or [])
+            for theme in normalize_theme_tags(list(account_impact.get("matched_themes", []))):
+                if theme not in sector_tags:
+                    sector_tags.append(theme)
+            primary_symbol = str(payload.get("primary_symbol") or account_impact.get("primary_symbol") or "")
+            related_symbols = payload_list(payload.get("related_symbols") or payload.get("related_symbol"))
+            if related_symbols is None:
+                related_symbols = list(account_impact.get("related_symbols", []))
+            promote_to_memory = payload_bool(payload, "promote_to_memory", False)
+            promote_to_company_memory = payload_bool(payload, "promote_to_company_memory", promote_to_memory)
+            promote_to_theme_memory = payload_bool(payload, "promote_to_theme_memory", promote_to_memory)
+            analysis = source_to_information_analysis(
+                source,
+                primary_symbol=primary_symbol,
+                related_symbols=related_symbols,
+                sector_tags=sector_tags or normalize_theme_tags(tags),
+                impact_direction=str(payload.get("impact_direction", "neutral")),
+                confidence=str(payload.get("confidence", "unknown")),
+            )
+            analysis["account_impact"] = account_impact
+            analysis["memory_policy"] = {
+                "source_layer": "external_information_inbox",
+                "memory_status": "promoted" if promote_to_company_memory or promote_to_theme_memory else "not_promoted",
+                "promote_to_company_memory": promote_to_company_memory,
+                "promote_to_theme_memory": promote_to_theme_memory,
+            }
+            analysis_path = write_information_analysis(analysis, Path(self.runs_root) / "information_analyses")
+            evidence = upsert_evidence_item(analysis, Path(self.runs_root) / "evidence_queue")
+            company_summary = None
+            theme_summaries = []
+            if promote_to_company_memory:
+                company_summary = update_company_summary_from_analysis(analysis, Path(self.runs_root) / "company_memory")
+            if promote_to_theme_memory:
+                theme_summaries = update_theme_summaries_from_analysis(analysis, Path(self.runs_root) / "theme_memory")
+            investment_suggestion = suggestion_from_information_analysis(
+                analysis,
+                evidence=evidence,
+                company_summary=to_jsonable(company_summary) if company_summary else None,
+                theme_summaries=theme_summaries,
+            )
+            if account_impact.get("summary"):
+                investment_suggestion["account_impact"] = account_impact
+                investment_suggestion["rationale"] = (
+                    f"{investment_suggestion.get('rationale', '')}\n\nAccount impact: {account_impact['summary']}"
+                ).strip()
+            suggestion_path = write_investment_suggestion(
+                investment_suggestion,
+                Path(self.runs_root) / "investment_suggestions",
+            )
+            return ok(
+                {
+                    "source": source,
+                    "source_path": str(source_path),
+                    "analysis": analysis,
+                    "analysis_path": str(analysis_path),
+                    "account_impact": account_impact,
+                    "evidence": evidence,
+                    "company_summary": to_jsonable(company_summary) if company_summary else None,
+                    "theme_summaries": theme_summaries,
+                    "investment_suggestion": investment_suggestion,
+                    "investment_suggestion_path": str(suggestion_path),
+                }
+            )
         if path == "/v1/portfolio-review/reviews/complete":
             if not payload.get("review_id"):
                 return error(HTTPStatus.BAD_REQUEST, "INVALID_REVIEW_COMPLETION", "review_id is required")
@@ -511,6 +609,59 @@ class PortfolioReviewApi:
                 note=str(payload.get("note", "")),
             )
             return ok({"evidence": item})
+        if path == "/v1/portfolio-review/evidence/promote":
+            evidence_id = str(payload.get("evidence_id") or payload.get("analysis_id") or "")
+            if not evidence_id:
+                return error(HTTPStatus.BAD_REQUEST, "INVALID_EVIDENCE_PROMOTION", "evidence_id is required")
+            analysis_path = Path(self.runs_root) / "information_analyses" / evidence_id / "analysis.json"
+            if not analysis_path.exists():
+                return error(HTTPStatus.NOT_FOUND, "INFORMATION_ANALYSIS_NOT_FOUND", evidence_id)
+            try:
+                analysis = json.loads(analysis_path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError) as exc:
+                return error(HTTPStatus.BAD_REQUEST, "INVALID_INFORMATION_ANALYSIS", str(exc))
+
+            promote_company = payload_bool(payload, "promote_company", True)
+            promote_theme = payload_bool(payload, "promote_theme", True)
+            company_summary = None
+            theme_summaries = []
+            if promote_company:
+                company_summary = update_company_summary_from_analysis(analysis, Path(self.runs_root) / "company_memory")
+            if promote_theme:
+                theme_summaries = update_theme_summaries_from_analysis(analysis, Path(self.runs_root) / "theme_memory")
+            analysis["memory_policy"] = {
+                **dict(analysis.get("memory_policy") or {}),
+                "memory_status": "promoted" if promote_company or promote_theme else "not_promoted",
+                "promote_to_company_memory": promote_company,
+                "promote_to_theme_memory": promote_theme,
+            }
+            write_information_analysis(analysis, Path(self.runs_root) / "information_analyses")
+            note = str(payload.get("note", "Promoted to memory."))
+            try:
+                evidence = update_evidence_status(
+                    evidence_id,
+                    "accepted",
+                    note=note,
+                    root=Path(self.runs_root) / "evidence_queue",
+                )
+            except (KeyError, ValueError) as exc:
+                return error(HTTPStatus.BAD_REQUEST, "INVALID_EVIDENCE_PROMOTION", str(exc))
+            log_decision(
+                Path(self.runs_root) / "decision_log",
+                "evidence",
+                evidence_id,
+                "promoted_to_memory",
+                symbol=str(evidence.get("symbol", "")),
+                note=note,
+            )
+            return ok(
+                {
+                    "analysis": analysis,
+                    "evidence": evidence,
+                    "company_summary": to_jsonable(company_summary) if company_summary else None,
+                    "theme_summaries": theme_summaries,
+                }
+            )
         if path == "/v1/portfolio-review/action-statuses":
             if not payload.get("action_id") or not payload.get("status"):
                 return error(HTTPStatus.BAD_REQUEST, "INVALID_ACTION_STATUS", "action_id and status are required")
@@ -1472,6 +1623,17 @@ def payload_list(value) -> list[str] | None:
     return [str(value)]
 
 
+def payload_bool(payload: dict, key: str, default: bool = False) -> bool:
+    value = payload.get(key, default)
+    if isinstance(value, bool):
+        return value
+    if value is None:
+        return default
+    if isinstance(value, str):
+        return value.strip().lower() in {"1", "true", "yes", "y", "on"}
+    return bool(value)
+
+
 def load_latest_review(out_root: Path) -> dict | None:
     summary = summarize_reviews(out_root, limit=1)
     latest = summary.get("latest")
@@ -1487,6 +1649,6 @@ def load_latest_review(out_root: Path) -> dict | None:
 
 
 def run(host: str = "127.0.0.1", port: int = 8090) -> None:
-    server = ThreadingHTTPServer((host, port), Handler)
+    server = ReusableThreadingHTTPServer((host, port), Handler)
     print(f"serving=http://{host}:{port}/review")
     server.serve_forever()

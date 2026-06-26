@@ -83,6 +83,22 @@ class ThemeMemoryTest(unittest.TestCase):
             self.assertEqual([item["theme"] for item in summaries], ["AI 产业链"])
             self.assertEqual(themes, {"AI 产业链"})
 
+    def test_theme_aliases_collapse_to_canonical_theme(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            analysis = build_information_analysis(
+                summary="Memory, DRAM, and AI chips sentiment is weakening.",
+                primary_symbol="MU",
+                sector_tags=["memory", "DRAM", "AI chips", "semiconductors_ai"],
+                impact_direction="weakens_thesis",
+                confidence="medium",
+            )
+
+            summaries = update_theme_summaries_from_analysis(analysis, tmpdir)
+            themes = {item["theme"] for item in list_theme_summaries(tmpdir)}
+
+            self.assertEqual([item["theme"] for item in summaries], ["semiconductors_ai"])
+            self.assertEqual(themes, {"semiconductors_ai"})
+
     def test_primary_theme_summaries_prefers_research_theme_over_proxy_tags(self) -> None:
         source_ids = ["pia_same"]
         summaries = [

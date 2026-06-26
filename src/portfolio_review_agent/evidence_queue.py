@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from portfolio_review_agent.models import normalize_symbol, now_utc, to_jsonable
+from portfolio_review_agent.themes import normalize_theme_tags
 
 
 VALID_EVIDENCE_STATUS = {"new", "accepted", "rejected", "deferred", "needs_research"}
@@ -20,7 +21,7 @@ def build_evidence_item(analysis: dict[str, Any]) -> dict[str, Any]:
         "updated_at": now_utc(),
         "symbol": normalize_symbol(str(scope.get("primary_symbol") or "")) if scope.get("primary_symbol") else "",
         "related_symbols": [normalize_symbol(str(symbol)) for symbol in scope.get("related_symbols", [])],
-        "sector_tags": [str(tag) for tag in scope.get("sector_tags", [])],
+        "sector_tags": normalize_theme_tags([str(tag) for tag in scope.get("sector_tags", [])]),
         "summary": str((analysis.get("research_brief") or {}).get("summary", "") or analysis.get("summary", "")),
         "impact_direction": str(analysis.get("impact_direction", "neutral")),
         "confidence": str(analysis.get("confidence", "unknown")),

@@ -872,6 +872,73 @@ class PortfolioReviewApiTest(unittest.TestCase):
         finally:
             server.close()
 
+    def test_information_inbox_matches_latest_account_positions(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            snapshot = PortfolioSnapshot(
+                account=AccountSnapshot(
+                    snapshot_id="acct_inbox",
+                    broker="moomoo",
+                    account_id="12***89",
+                    account_mode=AccountMode.REAL_READONLY_MOOMOO,
+                    currency="USD",
+                    cash=2000,
+                    buying_power=2000,
+                    total_assets=10000,
+                    market_value=8000,
+                    captured_at="2026-06-23T00:00:00Z",
+                ),
+                positions=[
+                    Position("US.MU", AssetClass.EQUITY, 10, 100, 250, 2500),
+                    Position("US.NVDA", AssetClass.EQUITY, 5, 100, 400, 2000),
+                    Position("US.DRAM", AssetClass.ETF, 10, 100, 100, 1000),
+                    Position("US.GOOGL", AssetClass.EQUITY, 5, 100, 500, 2500),
+                ],
+            )
+            review = build_portfolio_review(snapshot)
+            write_review_artifacts(review, Path(tmpdir) / "portfolio_reviews")
+            api = PortfolioReviewApi(runs_root=tmpdir, thesis_registry_path=f"{tmpdir}/thesis.json")
+
+            status, payload = api.post(
+                "/v1/portfolio-review/information/inbox",
+                {
+                    "source_type": "tweet",
+                    "url": "https://x.com/example/status/1",
+                    "content": "Korean leveraged traders are flushing SK Hynix, Samsung memory names, $MU and DRAM sentiment.",
+                    "impact_direction": "weakens_thesis",
+                    "confidence": "medium",
+                },
+            )
+
+            self.assertEqual(status, 200)
+            self.assertEqual(payload["source"]["source_type"], "tweet")
+            self.assertEqual(payload["analysis"]["source_ref"], payload["source"]["source_id"])
+            self.assertEqual(payload["analysis"]["instrument_scope"]["primary_symbol"], "US.MU")
+            self.assertIn("US.NVDA", payload["analysis"]["instrument_scope"]["related_symbols"])
+            self.assertIn("US.DRAM", payload["analysis"]["instrument_scope"]["related_symbols"])
+            self.assertIn("semiconductors_ai", payload["account_impact"]["matched_themes"])
+            self.assertGreaterEqual(payload["account_impact"]["affected_position_count"], 3)
+            self.assertEqual(payload["investment_suggestion"]["source_origin"], "direct_user_information")
+            self.assertEqual(payload["investment_suggestion"]["live_trading"], "forbidden")
+            self.assertIn("Account impact:", payload["investment_suggestion"]["rationale"])
+            self.assertEqual(payload["analysis"]["memory_policy"]["memory_status"], "not_promoted")
+            self.assertFalse(payload["analysis"]["memory_policy"]["promote_to_company_memory"])
+            self.assertFalse(payload["analysis"]["memory_policy"]["promote_to_theme_memory"])
+            self.assertIsNone(payload["company_summary"])
+            self.assertEqual(payload["theme_summaries"], [])
+            self.assertFalse((Path(tmpdir) / "company_memory").exists())
+            self.assertFalse((Path(tmpdir) / "theme_memory").exists())
+
+            promote_status, promoted = api.post(
+                "/v1/portfolio-review/evidence/promote",
+                {"evidence_id": payload["evidence"]["evidence_id"], "note": "Confirmed for memory."},
+            )
+
+            self.assertEqual(promote_status, 200)
+            self.assertEqual(promoted["evidence"]["status"], "accepted")
+            self.assertEqual(promoted["analysis"]["memory_policy"]["memory_status"], "promoted")
+            self.assertEqual(promoted["company_summary"]["symbol"], "US.MU")
+            self.assertEqual(promoted["theme_summaries"][0]["theme"], "semiconductors_ai")
+
     def test_company_dossier_aggregates_research_strategy_and_decisions(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             api = PortfolioReviewApi(runs_root=tmpdir, thesis_registry_path=f"{tmpdir}/thesis.json")

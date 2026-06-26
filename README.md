@@ -30,7 +30,7 @@ python3 -m venv .venv
 .venv/bin/python -m pip install --upgrade pip
 .venv/bin/python -m pip install -e .
 .venv/bin/python -m unittest discover -s tests
-.venv/bin/python scripts/serve_api.py
+.venv/bin/python scripts/serve_api.py --reload
 ```
 
 Then open:
@@ -50,7 +50,7 @@ Local account data, generated reviews, Deep Research results, virtualenvs, and b
 .venv/bin/python scripts/install_daily_cycle_launchagent.py --plan-json --write-plist
 .venv/bin/python scripts/import_portfolio_snapshot.py --input data/manual_portfolio_snapshot.example.csv
 .venv/bin/python scripts/run_portfolio_review.py --risk-policy data/risk_policy.example.json
-.venv/bin/python scripts/serve_api.py
+.venv/bin/python scripts/serve_api.py --reload
 ```
 
 Open:

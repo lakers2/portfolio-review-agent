@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from portfolio_review_agent.models import new_id, normalize_symbol, now_utc, to_jsonable
-from portfolio_review_agent.themes import THEME_RULES, tag_symbol
+from portfolio_review_agent.themes import THEME_RULES, normalize_theme_tags, tag_symbol
 
 
 def update_theme_summaries_from_analysis(
@@ -189,7 +189,7 @@ def list_theme_summary_versions(theme: str, root: str | Path = "runs/theme_memor
 
 def themes_from_analysis(analysis: dict[str, Any]) -> list[str]:
     scope = analysis.get("instrument_scope") or {}
-    themes = [str(tag).strip() for tag in scope.get("sector_tags", []) if str(tag).strip()]
+    themes = normalize_theme_tags([str(tag).strip() for tag in scope.get("sector_tags", []) if str(tag).strip()])
     if themes:
         return themes
     for symbol in symbols_from_analysis(analysis):

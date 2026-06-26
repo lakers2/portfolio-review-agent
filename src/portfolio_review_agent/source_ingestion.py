@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
-from urllib.request import Request, urlopen
+from urllib.request import ProxyHandler, Request, build_opener, urlopen
 
 from portfolio_review_agent.information_import import build_information_analysis
 from portfolio_review_agent.models import new_id, now_utc, to_jsonable
@@ -97,7 +97,9 @@ def fetch_url_content(url: str, timeout: float = 10.0, max_bytes: int = MAX_FETC
         },
     )
     try:
-        with urlopen(request, timeout=timeout) as response:
+        opener = build_opener(ProxyHandler({})) if parsed.hostname in {"127.0.0.1", "localhost", "::1"} else None
+        open_url = opener.open if opener else urlopen
+        with open_url(request, timeout=timeout) as response:
             body = response.read(max_bytes + 1)
             truncated = len(body) > max_bytes
             if truncated:

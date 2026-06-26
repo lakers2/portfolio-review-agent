@@ -30,6 +30,30 @@ THEME_RULES = {
     "energy": {"US.XOM", "US.CVX", "US.COP", "US.SLB", "US.EOG", "US.XLE", "US.XOP"},
 }
 
+THEME_ALIASES = {
+    "ai chips": "semiconductors_ai",
+    "chips": "semiconductors_ai",
+    "dram": "semiconductors_ai",
+    "hbm": "semiconductors_ai",
+    "memory": "semiconductors_ai",
+    "semiconductor": "semiconductors_ai",
+    "semiconductors": "semiconductors_ai",
+    "sk hynix": "semiconductors_ai",
+    "samsung memory": "semiconductors_ai",
+    "ai cloud": "mega_cap_ai_cloud",
+    "cloud ai": "mega_cap_ai_cloud",
+    "hyperscalers": "mega_cap_ai_cloud",
+    "mega cap ai": "mega_cap_ai_cloud",
+    "ev": "electric_vehicles",
+    "evs": "electric_vehicles",
+    "electric vehicle": "electric_vehicles",
+    "electric vehicles": "electric_vehicles",
+    "banks": "banks_financials",
+    "financials": "banks_financials",
+    "oil": "energy",
+    "oil gas": "energy",
+}
+
 
 def classify_asset(symbol: str, sec_type: str = "") -> AssetClass:
     text = str(symbol or "").upper()
@@ -47,6 +71,25 @@ def classify_asset(symbol: str, sec_type: str = "") -> AssetClass:
 def tag_symbol(symbol: str) -> list[str]:
     normalized = normalize_symbol(symbol)
     return [tag for tag, members in THEME_RULES.items() if normalized in members]
+
+
+def normalize_theme_tag(theme: str) -> str:
+    text = str(theme or "").strip()
+    if not text:
+        return ""
+    if text in THEME_RULES:
+        return text
+    key = " ".join(text.replace("_", " ").replace("/", " ").split()).lower()
+    return THEME_ALIASES.get(key, text)
+
+
+def normalize_theme_tags(themes: list[str] | None) -> list[str]:
+    normalized = []
+    for theme in themes or []:
+        tag = normalize_theme_tag(str(theme))
+        if tag and tag not in normalized:
+            normalized.append(tag)
+    return normalized
 
 
 def looks_like_option_code(symbol: str) -> bool:
