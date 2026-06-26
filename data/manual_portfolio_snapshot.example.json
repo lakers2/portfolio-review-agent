@@ -1,0 +1,61 @@
+{
+  "account": {
+    "snapshot_id": "acct_manual_example",
+    "broker": "manual",
+    "account_id": "demo",
+    "account_mode": "manual_snapshot",
+    "currency": "USD",
+    "cash": 2500,
+    "buying_power": 2500,
+    "total_assets": 10000,
+    "market_value": 7500,
+    "captured_at": "2026-01-01T00:00:00Z"
+  },
+  "positions": [
+    {
+      "symbol": "US.NVDA",
+      "asset_class": "EQUITY",
+      "quantity": 10,
+      "average_price": 100,
+      "market_price": 120,
+      "market_value": 1200,
+      "unrealized_pnl": 200
+    },
+    {
+      "symbol": "US.MSFT",
+      "asset_class": "EQUITY",
+      "quantity": 5,
+      "average_price": 300,
+      "market_price": 340,
+      "market_value": 1700,
+      "unrealized_pnl": 200
+    },
+    {
+      "symbol": "US.SMH",
+      "asset_class": "ETF",
+      "quantity": 8,
+      "average_price": 240,
+      "market_price": 260,
+      "market_value": 2080,
+      "unrealized_pnl": 160
+    },
+    {
+      "symbol": "US.GOOGL",
+      "asset_class": "EQUITY",
+      "quantity": 12,
+      "average_price": 110,
+      "market_price": 130,
+      "market_value": 1560,
+      "unrealized_pnl": 240
+    },
+    {
+      "symbol": "US.QQQ",
+      "asset_class": "ETF",
+      "quantity": 6,
+      "average_price": 410,
+      "market_price": 450,
+      "market_value": 2700,
+      "unrealized_pnl": 240
+    }
+  ]
+}

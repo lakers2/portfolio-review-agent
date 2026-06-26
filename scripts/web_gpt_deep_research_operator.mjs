@@ -1,4 +1,4 @@
-const DEFAULT_CHROME_PLUGIN_ROOT = "/Users/welcome/.codex/plugins/cache/openai-bundled/chrome/26.609.41114";
+const DEFAULT_CHROME_PLUGIN_ROOT = process.env.CODEX_CHROME_PLUGIN_ROOT || "";
 
 if (typeof process !== "undefined" && process.argv?.[1] && import.meta.url === new URL(process.argv[1], "file://").href) {
   runWebGptDeepResearchOperator(parseCliOptions(process.argv.slice(2)))
@@ -14,6 +14,9 @@ if (typeof process !== "undefined" && process.argv?.[1] && import.meta.url === n
 export async function runWebGptDeepResearchOperator(options = {}) {
   const apiBase = (options.apiBase || "http://127.0.0.1:8090").replace(/\/$/, "");
   const pluginRoot = options.chromePluginRoot || DEFAULT_CHROME_PLUGIN_ROOT;
+  if (!pluginRoot) {
+    throw new Error("Set CODEX_CHROME_PLUGIN_ROOT or pass --chrome-plugin-root to use the web Deep Research operator.");
+  }
   const claim = await postJson(`${apiBase}/v1/portfolio-review/deep-research-automation/claim-next`, {});
   const claimed = claim.deep_research_operator_claim || {};
   if (!claimed.claimed) {
@@ -435,6 +438,9 @@ function parseCliOptions(args) {
       options.dryRun = true;
     } else if (arg === "--api-base") {
       options.apiBase = args[index + 1];
+      index += 1;
+    } else if (arg === "--chrome-plugin-root") {
+      options.chromePluginRoot = args[index + 1];
       index += 1;
     } else if (arg === "--result-timeout-ms") {
       options.resultTimeoutMs = Number(args[index + 1]);

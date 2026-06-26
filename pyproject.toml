@@ -3,9 +3,29 @@ name = "portfolio-review-agent"
 version = "0.1.0"
 description = "Real-account read-only portfolio review agent."
 requires-python = ">=3.11"
+readme = "README.md"
+license = {file = "LICENSE"}
+authors = [
+  {name = "Portfolio Review Agent contributors"}
+]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Financial and Insurance Industry",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Office/Business :: Financial :: Investment",
+]
 dependencies = [
   "moomoo-api>=10.7",
 ]
+
+[project.urls]
+Homepage = "https://github.com/lakers2/portfolio-review-agent"
+Repository = "https://github.com/lakers2/portfolio-review-agent"
+Issues = "https://github.com/lakers2/portfolio-review-agent/issues"
 
 [tool.setuptools]
 package-dir = {"" = "src"}

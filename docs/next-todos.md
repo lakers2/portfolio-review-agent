@@ -167,7 +167,7 @@ Tests:
 
 ## P7 - Safety And Separation
 
-- Preserve project separation from `/Users/welcome/Documents/trading agent`.
+- Preserve project separation from any execution or paper-trading service.
 - Keep all APIs under `/v1/portfolio-review/*`.
 - Keep all artifacts under this project's `runs/` and `data/`.
 - Continue safety grep in verification for forbidden trading calls.

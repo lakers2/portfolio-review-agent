@@ -4,7 +4,7 @@ Last updated: 2026-06-12
 
 ## Working Capabilities
 
-- Standalone project under `/Users/welcome/Documents/portfolio review agent`.
+- Standalone local-first portfolio review project.
 - Real Moomoo account snapshot sync through OpenD, read-only.
 - Manual CSV/JSON snapshot import fallback.
 - Portfolio review artifacts:
