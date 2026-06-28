@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 from portfolio_review_agent.api_server import PortfolioReviewApi
 from portfolio_review_agent.deep_research_inbox import process_deep_research_results_inbox
+from portfolio_review_agent.market_data import UnconfiguredMarketDataAdapter
 from portfolio_review_agent.models import AccountMode, AccountSnapshot, AssetClass, PortfolioSnapshot, Position
 from portfolio_review_agent.portfolio_review import build_portfolio_review, write_review_artifacts
 
@@ -1673,7 +1674,11 @@ class PortfolioReviewApiTest(unittest.TestCase):
 
     def test_market_data_endpoints_degrade_when_unconfigured(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
-            api = PortfolioReviewApi(runs_root=tmpdir, thesis_registry_path=f"{tmpdir}/thesis.json")
+            api = PortfolioReviewApi(
+                runs_root=tmpdir,
+                thesis_registry_path=f"{tmpdir}/thesis.json",
+                market_data_adapter=UnconfiguredMarketDataAdapter(),
+            )
 
             status, payload = api.get("/v1/portfolio-review/market-data/status")
             quote_status, quote = api.post("/v1/portfolio-review/market-data/quote", {"symbol": "NVDA"})
@@ -1688,6 +1693,43 @@ class PortfolioReviewApiTest(unittest.TestCase):
             self.assertEqual(quote["quote"]["symbol"], "US.NVDA")
             self.assertEqual(options_status, 200)
             self.assertIn("iv", options["option_chain"]["missing_fields"])
+
+    def test_market_data_options_endpoint_uses_configured_adapter(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            adapter = FakeMarketDataAdapter()
+            api = PortfolioReviewApi(
+                runs_root=tmpdir,
+                thesis_registry_path=f"{tmpdir}/thesis.json",
+                market_data_adapter=adapter,
+            )
+
+            options_status, options = api.post(
+                "/v1/portfolio-review/market-data/options",
+                {"symbol": "NVDA", "expiry": "2026-09-18", "option_type": "CALL"},
+            )
+
+            self.assertEqual(options_status, 200)
+            self.assertEqual(adapter.option_request, ("NVDA", "2026-09-18", "CALL"))
+            self.assertEqual(options["option_chain"]["status"], "ok")
+            self.assertEqual(options["option_chain"]["contracts"][0]["code"], "US.NVDA260918C150000")
+
+
+class FakeMarketDataAdapter:
+    provider = "fake"
+
+    def __init__(self) -> None:
+        self.option_request = None
+
+    def get_quote(self, symbol: str) -> dict:
+        return {"status": "ok", "symbol": symbol}
+
+    def get_option_chain(self, symbol: str, expiry: str = "", option_type: str = "ALL") -> dict:
+        self.option_request = (symbol, expiry, option_type)
+        return {
+            "status": "ok",
+            "symbol": "US.NVDA",
+            "contracts": [{"code": "US.NVDA260918C150000"}],
+        }
 
 
 class LocalHtmlServer:

@@ -61,7 +61,7 @@ from portfolio_review_agent.investment_suggestions import (
     write_investment_suggestion,
 )
 from portfolio_review_agent.json_store import JsonStore
-from portfolio_review_agent.market_data import UnconfiguredMarketDataAdapter, build_market_data_status
+from portfolio_review_agent.market_data import MarketDataAdapter, MoomooMarketDataAdapter, build_market_data_status
 from portfolio_review_agent.models import AccountMode, to_jsonable
 from portfolio_review_agent.portfolio_review import (
     build_portfolio_review,
@@ -137,10 +137,12 @@ class PortfolioReviewApi:
         runs_root: str = "runs",
         thesis_registry_path: str = "data/thesis_registry.json",
         risk_policy_path: str = "data/risk_policy.json",
+        market_data_adapter: MarketDataAdapter | None = None,
     ) -> None:
         self.runs_root = runs_root
         self.thesis_registry_path = thesis_registry_path
         self.risk_policy_path = risk_policy_path
+        self.market_data_adapter = market_data_adapter or MoomooMarketDataAdapter()
 
     def get(self, path: str) -> tuple[int, dict]:
         if path == "/v1/portfolio-review/health":
@@ -257,7 +259,7 @@ class PortfolioReviewApi:
         if path == "/v1/portfolio-review/auto-dream":
             return ok({"auto_dream": latest_auto_dream(Path(self.runs_root) / "auto_dream")})
         if path == "/v1/portfolio-review/market-data/status":
-            return ok({"market_data": build_market_data_status()})
+            return ok({"market_data": build_market_data_status(self.market_data_adapter)})
         if path == "/v1/portfolio-review/sources":
             return ok({"sources": list_source_items(Path(self.runs_root) / "sources")})
         if path == "/v1/portfolio-review/company-summaries":
@@ -538,15 +540,16 @@ class PortfolioReviewApi:
         if path == "/v1/portfolio-review/market-data/quote":
             if not payload.get("symbol"):
                 return error(HTTPStatus.BAD_REQUEST, "INVALID_MARKET_DATA_REQUEST", "symbol is required")
-            return ok({"quote": UnconfiguredMarketDataAdapter().get_quote(str(payload["symbol"]))})
+            return ok({"quote": self.market_data_adapter.get_quote(str(payload["symbol"]))})
         if path == "/v1/portfolio-review/market-data/options":
             if not payload.get("symbol"):
                 return error(HTTPStatus.BAD_REQUEST, "INVALID_MARKET_DATA_REQUEST", "symbol is required")
             return ok(
                 {
-                    "option_chain": UnconfiguredMarketDataAdapter().get_option_chain(
+                    "option_chain": self.market_data_adapter.get_option_chain(
                         str(payload["symbol"]),
                         expiry=str(payload.get("expiry", "")),
+                        option_type=str(payload.get("option_type", "ALL")),
                     )
                 }
             )
