@@ -15,6 +15,14 @@ def build_daily_cycle_command(project_root: str | Path) -> list[str]:
     ]
 
 
+def build_auto_dream_command(project_root: str | Path) -> list[str]:
+    project = Path(project_root)
+    return [
+        str(project / ".venv" / "bin" / "python"),
+        str(project / "scripts" / "run_auto_dream.py"),
+    ]
+
+
 def build_launchd_plan(project_root: str | Path, hour: int = 7, minute: int = 30) -> dict[str, Any]:
     project = Path(project_root)
     return {
@@ -28,9 +36,23 @@ def build_launchd_plan(project_root: str | Path, hour: int = 7, minute: int = 30
     }
 
 
+def build_auto_dream_launchd_plan(project_root: str | Path, hour: int = 3, minute: int = 0) -> dict[str, Any]:
+    project = Path(project_root)
+    return {
+        "label": "com.portfolio-review-agent.auto-dream",
+        "project_root": str(project),
+        "command": build_auto_dream_command(project),
+        "schedule": {"hour": hour, "minute": minute},
+        "requires_user_install": True,
+        "live_trading": "forbidden",
+        "note": "AutoDream is a once-daily system organizer. Default schedule is 03:00 local time.",
+    }
+
+
 def build_launchd_plist(plan: dict[str, Any]) -> dict[str, Any]:
     project = Path(str(plan["project_root"]))
     logs = project / "runs" / "logs"
+    label_tail = str(plan["label"]).split(".")[-1]
     return {
         "Label": str(plan["label"]),
         "ProgramArguments": [str(item) for item in plan["command"]],
@@ -39,8 +61,8 @@ def build_launchd_plist(plan: dict[str, Any]) -> dict[str, Any]:
             "Minute": int(plan["schedule"]["minute"]),
         },
         "WorkingDirectory": str(project),
-        "StandardOutPath": str(logs / "daily_cycle.out.log"),
-        "StandardErrorPath": str(logs / "daily_cycle.err.log"),
+        "StandardOutPath": str(logs / f"{label_tail}.out.log"),
+        "StandardErrorPath": str(logs / f"{label_tail}.err.log"),
         "RunAtLoad": False,
     }
 

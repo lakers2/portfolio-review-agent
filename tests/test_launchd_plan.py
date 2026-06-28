@@ -3,7 +3,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from portfolio_review_agent.launchd import build_launchd_plan, build_launchd_plist, write_launchd_plist
+from portfolio_review_agent.launchd import (
+    build_auto_dream_launchd_plan,
+    build_launchd_plan,
+    build_launchd_plist,
+    write_launchd_plist,
+)
 
 
 class LaunchdPlanTest(unittest.TestCase):
@@ -25,6 +30,16 @@ class LaunchdPlanTest(unittest.TestCase):
             loaded = plistlib.loads(Path(path).read_bytes())
             self.assertEqual(loaded["Label"], "com.portfolio-review-agent.daily")
             self.assertFalse(loaded["RunAtLoad"])
+
+    def test_auto_dream_launchd_plan_runs_at_three(self) -> None:
+        plan = build_auto_dream_launchd_plan("/tmp/portfolio-review-agent")
+        plist = build_launchd_plist(plan)
+
+        self.assertEqual(plan["live_trading"], "forbidden")
+        self.assertEqual(plan["schedule"], {"hour": 3, "minute": 0})
+        self.assertEqual(plist["StartCalendarInterval"], {"Hour": 3, "Minute": 0})
+        self.assertIn("run_auto_dream.py", " ".join(plist["ProgramArguments"]))
+        self.assertEqual(plist["Label"], "com.portfolio-review-agent.auto-dream")
 
 
 if __name__ == "__main__":

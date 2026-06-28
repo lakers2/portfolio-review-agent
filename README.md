@@ -10,6 +10,8 @@ The project is designed for personal portfolio review and research hygiene. It d
 - Optionally reads a Moomoo account through OpenD in read-only mode.
 - Builds portfolio review artifacts under `runs/`.
 - Tracks thesis records, evidence, information impacts, research tasks, strategy ideas, decision logs, and trade journal notes.
+- Builds a local user memory profile for trading style, risk preferences, focus areas, guardrails, and post-trade lessons.
+- Runs a once-daily AutoDream reflection pass to consolidate memory and flag context clutter.
 - Serves a local dashboard at `http://127.0.0.1:8090/review`.
 - Keeps generated account data and local review artifacts out of git by default.
 
@@ -104,6 +106,8 @@ runs/investment_suggestions/
 runs/portfolio_reviews/
 runs/company_memory/
 runs/theme_memory/
+runs/user_memory/
+runs/auto_dream/
 runs/research_tasks/
 runs/strategy_ideas/
 runs/decision_log/
@@ -125,6 +129,28 @@ Run the dashboard in reload mode:
 ```bash
 PYTHONPATH=src .venv/bin/python scripts/serve_api.py --reload
 ```
+
+Run AutoDream manually without refreshing the broker/account snapshot:
+
+```bash
+PYTHONPATH=src .venv/bin/python scripts/run_auto_dream.py
+```
+
+AutoDream is designed as a 03:00 local-time system organizer. It runs at most once per date unless you pass `--force`:
+
+```bash
+PYTHONPATH=src .venv/bin/python scripts/run_auto_dream.py --force
+```
+
+Plan a macOS launchd job for AutoDream:
+
+```bash
+PYTHONPATH=src .venv/bin/python scripts/install_daily_cycle_launchagent.py \
+  --job auto-dream \
+  --plan-json
+```
+
+The daily account review does not run AutoDream by default. Use `scripts/run_daily_cycle.py --include-auto-dream` only when you intentionally want both in one manual run.
 
 Run safety grep:
 

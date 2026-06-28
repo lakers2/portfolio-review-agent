@@ -16,6 +16,7 @@ from portfolio_review_agent.portfolio_review import (
 from portfolio_review_agent.risk_policy import load_risk_policy
 from portfolio_review_agent.snapshot_sync import sync_portfolio_snapshot
 from portfolio_review_agent.thesis import load_thesis_registry
+from portfolio_review_agent.trade_change_queue import upsert_trade_change_backlog
 
 
 def run_daily_cycle(
@@ -29,6 +30,7 @@ def run_daily_cycle(
     port: int = 11111,
     security_firm: str = "NONE",
     risk_policy_path: str = "data/risk_policy.json",
+    include_auto_dream: bool = False,
 ) -> dict[str, Any]:
     cycle = {
         "cycle_id": new_id("cycle"),
@@ -62,9 +64,21 @@ def run_daily_cycle(
         artifacts = write_review_artifacts(review, Path(runs_root) / "portfolio_reviews")
         JsonStore(runs_root).write_json("portfolio_reviews/latest.json", review)
         cycle["steps"].append({"name": "portfolio_review", "ok": True, "review_id": review.review_id, "artifacts": artifacts})
+        backlog = upsert_trade_change_backlog(review.position_changes, review.review_id, Path(runs_root) / "trade_change_queue")
+        cycle["steps"].append({"name": "trade_change_backlog", "ok": True, "pending": len(backlog)})
         cycle["review_id"] = review.review_id
         if review.status == "no_data":
             cycle["status"] = "degraded"
+        if include_auto_dream:
+            from portfolio_review_agent.auto_dream import run_auto_dream
+
+            try:
+                dream = run_auto_dream(runs_root)
+                cycle["steps"].append({"name": "auto_dream", "ok": True, "dream_id": dream["dream_id"]})
+            except Exception as exc:
+                cycle["steps"].append({"name": "auto_dream", "ok": False, "error": str(exc)})
+                if cycle["status"] == "completed":
+                    cycle["status"] = "degraded"
     except Exception as exc:
         cycle["status"] = "failed"
         cycle["steps"].append({"name": "daily_cycle", "ok": False, "error": str(exc)})
@@ -74,6 +88,12 @@ def run_daily_cycle(
 
 
 def _load_latest_review(out_root: Path) -> dict | None:
+    latest_path = out_root / "latest.json"
+    if latest_path.exists():
+        try:
+            return json.loads(latest_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            pass
     latest = summarize_reviews(out_root, limit=1).get("latest")
     if not latest or not latest.get("path"):
         return None

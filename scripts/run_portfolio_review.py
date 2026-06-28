@@ -16,9 +16,16 @@ from portfolio_review_agent.portfolio_review import (
 from portfolio_review_agent.risk_policy import load_risk_policy
 from portfolio_review_agent.snapshot_sync import sync_portfolio_snapshot
 from portfolio_review_agent.thesis import load_thesis_registry
+from portfolio_review_agent.trade_change_queue import upsert_trade_change_backlog
 
 
 def load_latest_review(out_root: Path) -> dict | None:
+    latest_path = out_root / "latest.json"
+    if latest_path.exists():
+        try:
+            return json.loads(latest_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            pass
     latest = summarize_reviews(out_root, limit=1).get("latest")
     if not latest or not latest.get("path"):
         return None
@@ -74,7 +81,12 @@ def main() -> int:
     )
     artifacts = write_review_artifacts(review, Path(args.runs_root) / "portfolio_reviews")
     JsonStore(args.runs_root).write_json("portfolio_reviews/latest.json", review)
-    print(json.dumps({"review": to_jsonable(review), "artifacts": artifacts}, indent=2, sort_keys=True))
+    trade_change_backlog = upsert_trade_change_backlog(
+        review.position_changes,
+        review.review_id,
+        Path(args.runs_root) / "trade_change_queue",
+    )
+    print(json.dumps({"review": to_jsonable(review), "artifacts": artifacts, "trade_change_backlog": trade_change_backlog}, indent=2, sort_keys=True))
     return 0
 
 

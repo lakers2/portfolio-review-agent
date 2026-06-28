@@ -7,6 +7,15 @@ from pathlib import Path
 from urllib.parse import unquote, urlparse
 
 from portfolio_review_agent.action_status import load_action_statuses, update_action_status
+from portfolio_review_agent.ask_agent import (
+    AskRuntime,
+    ask_chat,
+    list_ask_audit,
+    list_ask_sessions,
+    load_ask_session,
+)
+from portfolio_review_agent.ask_app import render_ask_app
+from portfolio_review_agent.auto_dream import latest_auto_dream, run_auto_dream
 from portfolio_review_agent.change_reasons import build_change_reason, load_change_reasons, write_change_reason
 from portfolio_review_agent.company_memory import (
     list_company_summaries,
@@ -109,7 +118,13 @@ from portfolio_review_agent.trade_journal import (
     update_trade_journal_status,
     write_trade_journal_entry,
 )
+from portfolio_review_agent.trade_change_queue import (
+    list_trade_change_backlog,
+    mark_trade_change_journaled,
+    upsert_trade_change_backlog,
+)
 from portfolio_review_agent.trends import build_review_trends
+from portfolio_review_agent.user_memory import build_memory_entry, load_user_memory, upsert_memory_entries
 
 
 class ReusableThreadingHTTPServer(ThreadingHTTPServer):
@@ -130,6 +145,13 @@ class PortfolioReviewApi:
     def get(self, path: str) -> tuple[int, dict]:
         if path == "/v1/portfolio-review/health":
             return ok({"status": "ok", "mode": "real_account_readonly", "live_trading": "forbidden"})
+        if path == "/v1/portfolio-review/ask/sessions":
+            return ok({"sessions": list_ask_sessions(self.runs_root), "live_trading": "forbidden"})
+        if path.startswith("/v1/portfolio-review/ask/sessions/"):
+            session_id = path.rsplit("/", 1)[-1]
+            return ok({"session_id": session_id, "events": load_ask_session(self.runs_root, session_id)})
+        if path == "/v1/portfolio-review/ask/audit":
+            return ok({"audit": list_ask_audit(self.runs_root), "live_trading": "forbidden"})
         if path == "/v1/portfolio-review/reviews/summary":
             return ok(summarize_reviews(Path(self.runs_root) / "portfolio_reviews"))
         if path.startswith("/v1/portfolio-review/reviews/"):
@@ -202,6 +224,8 @@ class PortfolioReviewApi:
             )
         if path == "/v1/portfolio-review/trade-journal":
             return ok({"trade_journal": list_trade_journal_entries(Path(self.runs_root) / "trade_journal")})
+        if path == "/v1/portfolio-review/trade-change-backlog":
+            return ok({"trade_change_backlog": list_trade_change_backlog(Path(self.runs_root) / "trade_change_queue")})
         if path.startswith("/v1/portfolio-review/trade-journal/"):
             journal_id = path.rsplit("/", 1)[-1]
             entry = load_trade_journal_entry(journal_id, Path(self.runs_root) / "trade_journal")
@@ -228,6 +252,10 @@ class PortfolioReviewApi:
             return ok({"trends": build_review_trends(Path(self.runs_root) / "portfolio_reviews")})
         if path == "/v1/portfolio-review/risk-analytics":
             return ok({"risk_analytics": build_latest_risk_analytics(Path(self.runs_root) / "portfolio_reviews")})
+        if path == "/v1/portfolio-review/user-memory":
+            return ok({"user_memory": load_user_memory(Path(self.runs_root) / "user_memory")})
+        if path == "/v1/portfolio-review/auto-dream":
+            return ok({"auto_dream": latest_auto_dream(Path(self.runs_root) / "auto_dream")})
         if path == "/v1/portfolio-review/market-data/status":
             return ok({"market_data": build_market_data_status()})
         if path == "/v1/portfolio-review/sources":
@@ -299,6 +327,25 @@ class PortfolioReviewApi:
         return error(HTTPStatus.NOT_FOUND, "NOT_FOUND", path)
 
     def post(self, path: str, payload: dict) -> tuple[int, dict]:
+        if path == "/v1/portfolio-review/ask/chat":
+            message = str(payload.get("message", "")).strip()
+            if not message:
+                return error(HTTPStatus.BAD_REQUEST, "INVALID_ASK_MESSAGE", "message is required")
+            runtime = AskRuntime(
+                runs_root=self.runs_root,
+                thesis_registry_path=self.thesis_registry_path,
+                risk_policy_path=self.risk_policy_path,
+            )
+            return ok(
+                ask_chat(
+                    message,
+                    runtime=runtime,
+                    mode=str(payload.get("mode", "qa")),
+                    permission_mode=str(payload.get("permission_mode", "yolo")),
+                    session_id=str(payload.get("session_id") or "") or None,
+                    company=str(payload.get("company", "")),
+                )
+            )
         if path == "/v1/portfolio-review/reviews/run":
             account_mode = AccountMode(str(payload.get("account_mode", AccountMode.REAL_READONLY_MOOMOO.value)))
             sync = sync_portfolio_snapshot(
@@ -328,6 +375,11 @@ class PortfolioReviewApi:
             )
             artifacts = write_review_artifacts(review, Path(self.runs_root) / "portfolio_reviews")
             JsonStore(self.runs_root).write_json("portfolio_reviews/latest.json", review)
+            trade_change_backlog = upsert_trade_change_backlog(
+                review.position_changes,
+                review.review_id,
+                Path(self.runs_root) / "trade_change_queue",
+            )
             investment_suggestion_paths = []
             for action in review.suggested_actions:
                 if is_thesis_backlog_review_action(action):
@@ -340,7 +392,34 @@ class PortfolioReviewApi:
                 {
                     "review": to_jsonable(review),
                     "artifacts": artifacts,
+                    "trade_change_backlog": trade_change_backlog,
                     "investment_suggestion_paths": investment_suggestion_paths,
+                }
+            )
+        if path == "/v1/portfolio-review/user-memory":
+            try:
+                entry = build_memory_entry(
+                    category=str(payload.get("category", "focus_area")),
+                    text=str(payload.get("text", "")),
+                    source_type=str(payload.get("source_type", "manual")),
+                    source_ref=str(payload.get("source_ref", "")),
+                    evidence=str(payload.get("evidence", "")),
+                    confidence=str(payload.get("confidence", "medium")),
+                    strength=float(payload.get("strength", 1.0)),
+                    tags=payload_list(payload.get("tags") or payload.get("tag")) or [],
+                )
+            except ValueError as exc:
+                return error(HTTPStatus.BAD_REQUEST, "INVALID_USER_MEMORY", str(exc))
+            memory = upsert_memory_entries([entry], Path(self.runs_root) / "user_memory")
+            return ok({"user_memory": memory})
+        if path == "/v1/portfolio-review/auto-dream/run":
+            return ok(
+                {
+                    "auto_dream": run_auto_dream(
+                        self.runs_root,
+                        force=payload_bool(payload, "force", False),
+                        run_date=str(payload.get("run_date", "")),
+                    )
                 }
             )
         if path == "/v1/portfolio-review/information/inbox":
@@ -1239,6 +1318,7 @@ class PortfolioReviewApi:
             except ValueError as exc:
                 return error(HTTPStatus.BAD_REQUEST, "INVALID_TRADE_JOURNAL", str(exc))
             entry_path = write_trade_journal_entry(entry, Path(self.runs_root) / "trade_journal")
+            mark_journaled_trade_changes(entry, self.runs_root)
             return ok({"trade_journal_entry": entry, "path": str(entry_path)})
         if path == "/v1/portfolio-review/trade-journal/status":
             if not payload.get("journal_id") or not payload.get("status"):
@@ -1319,6 +1399,9 @@ class Handler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         if parsed.path in {"/", "/review", "/review/"}:
             self.respond_html(HTTPStatus.OK, render_review_app())
+            return
+        if parsed.path in {"/ask", "/ask/"}:
+            self.respond_html(HTTPStatus.OK, render_ask_app())
             return
         status, payload = self.api.get(parsed.path)
         self.respond_json(status, payload)
@@ -1615,6 +1698,14 @@ def first_value(values: list[str]) -> str:
     return ""
 
 
+def mark_journaled_trade_changes(entry: dict[str, Any], runs_root: str | Path) -> None:
+    journal_id = str(entry.get("journal_id", ""))
+    for ref in entry.get("source_refs", []) or []:
+        ref_text = str(ref)
+        if ref_text.startswith("tchg_"):
+            mark_trade_change_journaled(ref_text, journal_id, Path(runs_root) / "trade_change_queue")
+
+
 def payload_list(value) -> list[str] | None:
     if value is None:
         return None
@@ -1635,6 +1726,12 @@ def payload_bool(payload: dict, key: str, default: bool = False) -> bool:
 
 
 def load_latest_review(out_root: Path) -> dict | None:
+    latest_path = out_root / "latest.json"
+    if latest_path.exists():
+        try:
+            return json.loads(latest_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            pass
     summary = summarize_reviews(out_root, limit=1)
     latest = summary.get("latest")
     if not latest:

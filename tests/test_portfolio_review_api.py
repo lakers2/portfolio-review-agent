@@ -26,6 +26,32 @@ class PortfolioReviewApiTest(unittest.TestCase):
             self.assertEqual(status, 200)
             self.assertEqual(summary["reviews"], 0)
 
+    def test_user_memory_and_auto_dream_endpoints(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            api = PortfolioReviewApi(runs_root=tmpdir)
+
+            status_create, created = api.post(
+                "/v1/portfolio-review/user-memory",
+                {
+                    "category": "guardrail",
+                    "text": "Do not frame recommendations as day-trading instructions.",
+                    "source_type": "manual",
+                    "confidence": "high",
+                },
+            )
+            status_memory, memory = api.get("/v1/portfolio-review/user-memory")
+            status_dream, dream = api.post("/v1/portfolio-review/auto-dream/run", {})
+            status_latest, latest = api.get("/v1/portfolio-review/auto-dream")
+
+            self.assertEqual(status_create, 200)
+            self.assertEqual(created["user_memory"]["profile"]["profile_confidence"], "low")
+            self.assertEqual(status_memory, 200)
+            self.assertEqual(memory["user_memory"]["memory_entries"][0]["category"], "guardrail")
+            self.assertEqual(status_dream, 200)
+            self.assertEqual(dream["auto_dream"]["live_trading"], "forbidden")
+            self.assertEqual(status_latest, 200)
+            self.assertEqual(latest["auto_dream"]["dream_id"], dream["auto_dream"]["dream_id"])
+
     def test_run_review_writes_degraded_artifact_when_broker_unavailable(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             api = PortfolioReviewApi(runs_root=tmpdir)
@@ -92,6 +118,69 @@ class PortfolioReviewApiTest(unittest.TestCase):
             self.assertEqual(suggestions["investment_suggestions"][0]["account_scope"], "account_review")
             self.assertEqual(suggestions["investment_suggestions"][0]["live_trading"], "forbidden")
             self.assertNotEqual(suggestions["investment_suggestions"][0]["suggestion_type"], "update_thesis")
+
+    def test_trade_change_backlog_survives_repeated_refresh_until_journaled(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            previous_snapshot = PortfolioSnapshot(
+                account=AccountSnapshot(
+                    snapshot_id="snap_previous",
+                    broker="moomoo",
+                    account_id="12***89",
+                    account_mode=AccountMode.REAL_READONLY_MOOMOO,
+                    currency="USD",
+                    cash=1000,
+                    buying_power=1000,
+                    total_assets=10000,
+                    market_value=9000,
+                    captured_at="2026-06-12T00:00:00Z",
+                ),
+                positions=[Position("US.NVDA", AssetClass.EQUITY, 1, 100, 250, 250)],
+            )
+            current_snapshot = PortfolioSnapshot(
+                account=previous_snapshot.account,
+                positions=[Position("US.NVDA", AssetClass.EQUITY, 2, 100, 250, 500)],
+            )
+            previous_review = build_portfolio_review(previous_snapshot)
+            write_review_artifacts(previous_review, Path(tmpdir) / "portfolio_reviews")
+            api = PortfolioReviewApi(runs_root=tmpdir, thesis_registry_path=f"{tmpdir}/thesis.json")
+
+            with patch(
+                "portfolio_review_agent.api_server.sync_portfolio_snapshot",
+                return_value={"snapshot": current_snapshot, "paths": {}},
+            ):
+                status_first, first = api.post(
+                    "/v1/portfolio-review/reviews/run",
+                    {"broker": "moomoo", "account_mode": "real_readonly_moomoo"},
+                )
+                status_second, second = api.post(
+                    "/v1/portfolio-review/reviews/run",
+                    {"broker": "moomoo", "account_mode": "real_readonly_moomoo"},
+                )
+
+            status_backlog, backlog = api.get("/v1/portfolio-review/trade-change-backlog")
+            change = backlog["trade_change_backlog"][0]
+            status_journal, journal = api.post(
+                "/v1/portfolio-review/trade-journal",
+                {
+                    "symbol": "NVDA",
+                    "action": "add",
+                    "user_rationale": "Added because thesis still looks intact.",
+                    "source_ref": change["change_id"],
+                    "status": "recorded",
+                },
+            )
+            status_after, after = api.get("/v1/portfolio-review/trade-change-backlog")
+
+            self.assertEqual(status_first, 200)
+            self.assertEqual(first["trade_change_backlog"][0]["change_type"], "increased")
+            self.assertEqual(status_second, 200)
+            self.assertEqual(second["review"]["position_changes"], [])
+            self.assertEqual(status_backlog, 200)
+            self.assertEqual(len(backlog["trade_change_backlog"]), 1)
+            self.assertEqual(status_journal, 200)
+            self.assertEqual(journal["trade_journal_entry"]["source_refs"], [change["change_id"]])
+            self.assertEqual(status_after, 200)
+            self.assertEqual(after["trade_change_backlog"], [])
 
     def test_run_review_does_not_route_missing_thesis_backlog_to_investment_suggestions(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:

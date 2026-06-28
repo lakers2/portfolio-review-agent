@@ -19,6 +19,7 @@ def main() -> int:
     parser.add_argument("--port", type=int, default=11111)
     parser.add_argument("--security-firm", default="NONE")
     parser.add_argument("--risk-policy", default="data/risk_policy.json")
+    parser.add_argument("--include-auto-dream", action="store_true")
     args = parser.parse_args()
 
     result = run_daily_cycle(
@@ -32,6 +33,7 @@ def main() -> int:
         port=args.port,
         security_firm=args.security_firm,
         risk_policy_path=args.risk_policy,
+        include_auto_dream=args.include_auto_dream,
     )
     print(json.dumps(result, indent=2, sort_keys=True))
     return 0
