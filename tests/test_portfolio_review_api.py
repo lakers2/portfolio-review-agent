@@ -164,6 +164,191 @@ class PortfolioReviewApiTest(unittest.TestCase):
             self.assertEqual(status_decisions, 200)
             self.assertEqual(decisions["decision_log"][0]["note"], "Reviewed concentration warning.")
 
+    def test_ai_chat_answers_with_portfolio_context_and_fallback_agent(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            snapshot = PortfolioSnapshot(
+                account=AccountSnapshot(
+                    snapshot_id="acct_ai_chat",
+                    broker="moomoo",
+                    account_id="12***89",
+                    account_mode=AccountMode.REAL_READONLY_MOOMOO,
+                    currency="USD",
+                    cash=1000,
+                    buying_power=1000,
+                    total_assets=10000,
+                    market_value=9000,
+                    captured_at="2026-06-12T00:00:00Z",
+                ),
+                positions=[Position("US.NVDA", AssetClass.EQUITY, 10, 100, 250, 2500)],
+            )
+            review = build_portfolio_review(snapshot)
+            write_review_artifacts(review, Path(tmpdir) / "portfolio_reviews")
+            api = PortfolioReviewApi(runs_root=tmpdir, thesis_registry_path=f"{tmpdir}/thesis.json")
+            api.post(
+                "/v1/portfolio-review/information",
+                {
+                    "summary": "AI accelerator demand remains strong.",
+                    "primary_symbol": "NVDA",
+                    "sector_tag": "semiconductors_ai",
+                    "impact_direction": "supports_thesis",
+                    "confidence": "medium",
+                },
+            )
+
+            with patch("portfolio_review_agent.ai_conversation.run_pi_agent_chat", return_value=None):
+                missing_status, missing = api.post("/v1/portfolio-review/ai-chat", {})
+                status, payload = api.post("/v1/portfolio-review/ai-chat", {"question": "NVDA 最近信息和风险怎么看？"})
+
+            chat = payload["ai_chat"]
+            self.assertEqual(missing_status, 400)
+            self.assertEqual(missing["error"]["code"], "INVALID_AI_CHAT")
+            self.assertEqual(status, 200)
+            self.assertEqual(chat["live_trading"], "forbidden")
+            self.assertEqual(chat["agent"]["engine"], "fallback")
+            self.assertIn("US.NVDA", chat["context"]["matched_symbols"])
+            self.assertIn("AI accelerator demand remains strong.", chat["answer"])
+            self.assertIn("当前复盘", chat["answer"])
+
+    def test_ai_chat_uses_pi_agent_result_when_available(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            api = PortfolioReviewApi(runs_root=tmpdir)
+
+            with patch(
+                "portfolio_review_agent.ai_conversation.run_pi_agent_chat",
+                return_value={
+                    "answer": "Pi agent answer",
+                    "model": "kimi-k2.6",
+                    "provider": "moonshotai-cn",
+                    "tool_calls": [{"name": "get_portfolio_context"}],
+                },
+            ):
+                status, payload = api.post("/v1/portfolio-review/ai-chat", {"question": "组合风险怎么看？"})
+
+            chat = payload["ai_chat"]
+            self.assertEqual(status, 200)
+            self.assertEqual(chat["answer"], "Pi agent answer")
+            self.assertEqual(chat["agent"]["engine"], "pi_agent")
+            self.assertEqual(chat["agent"]["model"], "kimi-k2.6")
+            self.assertEqual(chat["live_trading"], "forbidden")
+
+    def test_ai_chat_persists_history_and_includes_options_profile(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            snapshot = PortfolioSnapshot(
+                account=AccountSnapshot(
+                    snapshot_id="acct_ai_chat_options",
+                    broker="moomoo",
+                    account_id="12***89",
+                    account_mode=AccountMode.REAL_READONLY_MOOMOO,
+                    currency="USD",
+                    cash=1000,
+                    buying_power=1000,
+                    total_assets=10000,
+                    market_value=9000,
+                    captured_at="2026-06-12T00:00:00Z",
+                ),
+                positions=[
+                    Position("US.MU", AssetClass.EQUITY, 10, 50, 80, 800),
+                    Position("US.MU260717C120000", AssetClass.OPTION, 1, 2, 3, 300),
+                ],
+            )
+            review = build_portfolio_review(snapshot)
+            write_review_artifacts(review, Path(tmpdir) / "portfolio_reviews")
+            api = PortfolioReviewApi(runs_root=tmpdir, thesis_registry_path=f"{tmpdir}/thesis.json")
+
+            with patch("portfolio_review_agent.ai_conversation.run_pi_agent_chat", return_value=None):
+                status, payload = api.post(
+                    "/v1/portfolio-review/ai-chat",
+                    {
+                        "question": "MU 的期权持仓可以怎么结合我的风格看？",
+                        "primary_symbol": "MU",
+                        "trading_style": "aggressive",
+                        "option_usage": "income_allowed",
+                    },
+                )
+            history_status, history = api.get("/v1/portfolio-review/ai-chat/history")
+
+            chat = payload["ai_chat"]
+            self.assertEqual(status, 200)
+            self.assertEqual(history_status, 200)
+            self.assertEqual(chat["context"]["trading_profile"]["style"], "aggressive")
+            self.assertEqual(chat["context"]["trading_profile"]["option_usage"], "income_allowed")
+            self.assertEqual(chat["context"]["options"][0]["symbol"], "US.MU260717C120000")
+            self.assertIn("期权上下文", chat["answer"])
+            self.assertEqual(len(history["ai_chat_history"]["messages"]), 2)
+
+    def test_ai_chat_url_can_write_memory_thesis_and_deep_research(self) -> None:
+        server = LocalHtmlServer(
+            "<html><head><title>Micron HBM demand update</title></head>"
+            "<body><p>Micron HBM demand remains strong and may support the AI memory thesis.</p></body></html>"
+        )
+        try:
+            with tempfile.TemporaryDirectory() as tmpdir:
+                api = PortfolioReviewApi(runs_root=tmpdir, thesis_registry_path=f"{tmpdir}/thesis.json")
+
+                with patch("portfolio_review_agent.ai_conversation.run_pi_agent_chat", return_value=None), patch(
+                    "portfolio_review_agent.ai_chat_actions.run_web_gpt_deep_research_operator",
+                    return_value={"submitted": True, "status": "submitted", "conversation_url": "https://chatgpt.com/c/test"},
+                ):
+                    status, payload = api.post(
+                        "/v1/portfolio-review/ai-chat",
+                        {
+                            "question": "请分析并保存到 evidence/memory/thesis，同时调用 computer use 跑 Deep Research。",
+                            "url": server.url,
+                            "primary_symbol": "MU",
+                            "sector_tag": "semiconductors_ai",
+                            "save_to_memory": True,
+                            "write_to_thesis": True,
+                            "create_deep_research": True,
+                            "submit_deep_research": True,
+                            "api_base": "http://127.0.0.1:8092",
+                        },
+                    )
+
+                chat = payload["ai_chat"]
+                action_types = [item["type"] for item in chat["actions"]]
+                deep_action = next(item for item in chat["actions"] if item["type"] == "deep_research_run_created")
+
+                self.assertEqual(status, 200)
+                self.assertIn("source_fetched", action_types)
+                self.assertIn("information_written", action_types)
+                self.assertIn("thesis_updated", action_types)
+                self.assertIn("deep_research_run_created", action_types)
+                self.assertIn("deep_research_web_operator_submitted", action_types)
+                self.assertTrue((Path(tmpdir) / "company_memory" / "US_MU" / "latest.json").exists())
+                self.assertTrue((Path(tmpdir) / "theme_memory" / "semiconductors_ai" / "latest.json").exists())
+                self.assertTrue((Path(tmpdir) / "thesis.json").exists())
+                self.assertTrue(Path(deep_action["operator_package_paths"]["computer_use_handoff"]).exists())
+                self.assertEqual(deep_action["status"], "instructions_ready")
+                self.assertIn("已创建 Deep Research run", chat["answer"])
+        finally:
+            server.close()
+
+    def test_submit_web_gpt_operator_endpoint_reports_result(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            api = PortfolioReviewApi(runs_root=tmpdir, thesis_registry_path=f"{tmpdir}/thesis.json")
+
+            with patch(
+                "portfolio_review_agent.api_server.run_web_gpt_deep_research_operator",
+                return_value={"submitted": True, "status": "submitted", "live_trading": "forbidden"},
+            ):
+                status, payload = api.post(
+                    "/v1/portfolio-review/deep-research-automation/submit-web-gpt",
+                    {"api_base": "http://127.0.0.1:8092", "dry_run": True},
+                )
+            with patch(
+                "portfolio_review_agent.api_server.run_web_gpt_deep_research_operator",
+                return_value={"submitted": False, "status": "failed", "error": "missing plugin", "live_trading": "forbidden"},
+            ):
+                failed_status, failed = api.post(
+                    "/v1/portfolio-review/deep-research-automation/submit-web-gpt",
+                    {"api_base": "http://127.0.0.1:8092"},
+                )
+
+            self.assertEqual(status, 200)
+            self.assertTrue(payload["web_gpt_deep_research_operator"]["submitted"])
+            self.assertEqual(failed_status, 400)
+            self.assertEqual(failed["web_gpt_deep_research_operator"]["status"], "failed")
+
     def test_thesis_upsert_and_show(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             api = PortfolioReviewApi(runs_root=tmpdir, thesis_registry_path=f"{tmpdir}/thesis.json")

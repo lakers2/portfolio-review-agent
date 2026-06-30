@@ -1,4 +1,6 @@
 .venv/
+node_modules/
+pi_agent/node_modules/
 __pycache__/
 *.pyc
 *.egg-info/

@@ -6,7 +6,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
+from portfolio_review_agent.ai_chat_history import load_ai_chat_history
 from portfolio_review_agent.action_status import load_action_statuses, update_action_status
+from portfolio_review_agent.ai_conversation import build_ai_chat_response
 from portfolio_review_agent.change_reasons import build_change_reason, load_change_reasons, write_change_reason
 from portfolio_review_agent.company_memory import (
     list_company_summaries,
@@ -29,6 +31,7 @@ from portfolio_review_agent.deep_research_runs import (
     write_operator_package,
     write_deep_research_run,
 )
+from portfolio_review_agent.deep_research_web_operator import run_web_gpt_deep_research_operator
 from portfolio_review_agent.dossier import (
     build_company_dossier,
     build_research_task_dossier,
@@ -130,6 +133,15 @@ class PortfolioReviewApi:
     def get(self, path: str) -> tuple[int, dict]:
         if path == "/v1/portfolio-review/health":
             return ok({"status": "ok", "mode": "real_account_readonly", "live_trading": "forbidden"})
+        if path == "/v1/portfolio-review/ai-chat/history":
+            return ok(
+                {
+                    "ai_chat_history": load_ai_chat_history(
+                        Path(self.runs_root) / "ai_chat",
+                        "default",
+                    )
+                }
+            )
         if path == "/v1/portfolio-review/reviews/summary":
             return ok(summarize_reviews(Path(self.runs_root) / "portfolio_reviews"))
         if path.startswith("/v1/portfolio-review/reviews/"):
@@ -456,6 +468,22 @@ class PortfolioReviewApi:
                 refs=refs,
             )
             return ok({"review_completion": completion})
+        if path == "/v1/portfolio-review/ai-chat":
+            if not payload.get("question"):
+                return error(HTTPStatus.BAD_REQUEST, "INVALID_AI_CHAT", "question is required")
+            try:
+                return ok(
+                    {
+                        "ai_chat": build_ai_chat_response(
+                            str(payload["question"]),
+                            self.runs_root,
+                            request=payload,
+                            thesis_registry_path=self.thesis_registry_path,
+                        )
+                    }
+                )
+            except ValueError as exc:
+                return error(HTTPStatus.BAD_REQUEST, "INVALID_AI_CHAT", str(exc))
         if path == "/v1/portfolio-review/market-data/quote":
             if not payload.get("symbol"):
                 return error(HTTPStatus.BAD_REQUEST, "INVALID_MARKET_DATA_REQUEST", "symbol is required")
@@ -718,6 +746,16 @@ class PortfolioReviewApi:
                 create_missing_runs=not bool(payload.get("no_create_runs", False)),
             )
             return ok({"deep_research_operator_claim": claimed})
+        if path == "/v1/portfolio-review/deep-research-automation/submit-web-gpt":
+            result = run_web_gpt_deep_research_operator(
+                api_base=str(payload.get("api_base", "http://127.0.0.1:8090")),
+                dry_run=payload_bool(payload, "dry_run", False),
+                wait_for_result=payload_bool(payload, "wait_for_result", False),
+                timeout_seconds=int(payload.get("timeout_seconds") or 180),
+                chrome_plugin_root=str(payload.get("chrome_plugin_root", "")),
+            )
+            status = HTTPStatus.OK if result.get("submitted") or result.get("dry_run") else HTTPStatus.BAD_REQUEST
+            return int(status), {"web_gpt_deep_research_operator": result}
         if path == "/v1/portfolio-review/research-tasks/deep-research-runs":
             if not payload.get("task_id"):
                 return error(HTTPStatus.BAD_REQUEST, "INVALID_DEEP_RESEARCH_RUN", "task_id is required")
