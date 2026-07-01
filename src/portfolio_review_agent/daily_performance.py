@@ -72,7 +72,23 @@ def daily_row(snapshot: dict[str, Any], previous: dict[str, Any] | None, timezon
     cash_delta = cash - previous_cash if previous else 0.0
     market_value_delta = market_value - previous_market_value if previous else 0.0
     position_delta_sum = sum(item["market_value_delta"] for item in contributions)
-    other_delta = total_delta - cash_delta - position_delta_sum if previous else 0.0
+    pnl_contribution_sum = sum(item["pnl_contribution"] for item in contributions)
+    trade_activity_sum = sum(item["trade_notional_delta"] for item in contributions)
+    other_delta = total_delta - cash_delta - pnl_contribution_sum if previous else 0.0
+    top_contributors = sorted(
+        [item for item in contributions if item["pnl_contribution"] > 0],
+        key=lambda row: row["pnl_contribution"],
+        reverse=True,
+    )
+    top_detractors = sorted(
+        [item for item in contributions if item["pnl_contribution"] < 0],
+        key=lambda row: row["pnl_contribution"],
+    )
+    trade_activity = sorted(
+        [item for item in contributions if abs(item["trade_notional_delta"]) > 1e-9 or item["reason"] in {"new_position", "closed_position"}],
+        key=lambda row: abs(row["trade_notional_delta"]),
+        reverse=True,
+    )
     return {
         "date": local_date_key(str(account.get("captured_at", "")), timezone),
         "captured_at": account.get("captured_at", ""),
@@ -88,8 +104,11 @@ def daily_row(snapshot: dict[str, Any], previous: dict[str, Any] | None, timezon
         "other_delta": round(other_delta, 4),
         "position_count": len(current_positions),
         "position_delta_sum": round(position_delta_sum, 4),
-        "top_contributors": [item for item in contributions if item["market_value_delta"] > 0][:5],
-        "top_detractors": [item for item in sorted(contributions, key=lambda row: row["market_value_delta"]) if item["market_value_delta"] < 0][:5],
+        "pnl_contribution_sum": round(pnl_contribution_sum, 4),
+        "trade_activity_sum": round(trade_activity_sum, 4),
+        "top_contributors": top_contributors[:5],
+        "top_detractors": top_detractors[:5],
+        "trade_activity": trade_activity[:8],
         "position_contributions": contributions[:12],
         "review_note": review_note(total_delta, cash_delta, contributions),
     }
@@ -139,7 +158,9 @@ def position_contributions(
         current_price = number(current.get("market_price"))
         previous_price = number(previous.get("market_price"))
         price_contribution = infer_price_contribution(previous_qty, previous_price, previous_value, current_price)
-        quantity_contribution = value_delta - price_contribution
+        broker_today_pl = number(current.get("today_pl"))
+        pnl_contribution = broker_today_pl if abs(broker_today_pl) > 1e-9 else price_contribution
+        trade_notional_delta = value_delta - price_contribution
         rows.append(
             {
                 "symbol": symbol,
@@ -147,7 +168,7 @@ def position_contributions(
                 "market_value": round(current_value, 4),
                 "previous_market_value": round(previous_value, 4),
                 "market_value_delta": round(value_delta, 4),
-                "contribution_pct_of_assets": round(safe_ratio(value_delta, abs(total_delta)) if total_delta else 0.0, 6),
+                "contribution_pct_of_assets": round(safe_ratio(pnl_contribution, abs(total_delta)) if total_delta else 0.0, 6),
                 "quantity": round(current_qty, 6),
                 "previous_quantity": round(previous_qty, 6),
                 "quantity_delta": round(current_qty - previous_qty, 6),
@@ -155,12 +176,14 @@ def position_contributions(
                 "previous_market_price": round(previous_price, 6),
                 "price_delta": round(current_price - previous_price, 6) if previous and current else 0.0,
                 "price_contribution": round(price_contribution, 4),
-                "quantity_contribution": round(quantity_contribution, 4),
-                "broker_today_pl": round(number(current.get("today_pl")), 4),
+                "pnl_contribution": round(pnl_contribution, 4),
+                "trade_notional_delta": round(trade_notional_delta, 4),
+                "quantity_contribution": round(trade_notional_delta, 4),
+                "broker_today_pl": round(broker_today_pl, 4),
                 "reason": contribution_reason(previous, current, current_qty - previous_qty, current_price - previous_price),
             }
         )
-    rows.sort(key=lambda item: abs(item["market_value_delta"]), reverse=True)
+    rows.sort(key=lambda item: max(abs(item["pnl_contribution"]), abs(item["trade_notional_delta"])), reverse=True)
     return rows
 
 
@@ -210,15 +233,18 @@ def review_note(total_delta: float, cash_delta: float, contributions: list[dict[
     if not contributions:
         return "第一条有效账户快照，作为后续复盘基准。"
     if total_delta > 0:
-        candidates = [item for item in contributions if item["market_value_delta"] > 0]
-        leader = max(candidates, key=lambda item: item["market_value_delta"]) if candidates else contributions[0]
+        candidates = [item for item in contributions if item["pnl_contribution"] > 0]
+        leader = max(candidates, key=lambda item: item["pnl_contribution"]) if candidates else None
     elif total_delta < 0:
-        candidates = [item for item in contributions if item["market_value_delta"] < 0]
-        leader = min(candidates, key=lambda item: item["market_value_delta"]) if candidates else contributions[0]
+        candidates = [item for item in contributions if item["pnl_contribution"] < 0]
+        leader = min(candidates, key=lambda item: item["pnl_contribution"]) if candidates else None
     else:
-        leader = contributions[0]
+        leader = None
     direction = "上涨" if total_delta > 0 else "下跌" if total_delta < 0 else "持平"
-    note = f"账户{direction}主要观察 {leader['symbol']}，其市值变化 {leader['market_value_delta']:.2f}。"
+    if leader:
+        note = f"账户{direction}主要观察 {leader['symbol']}，其收益/亏损贡献 {leader['pnl_contribution']:.2f}。"
+    else:
+        note = f"账户{direction}，但没有明确的持仓收益/亏损贡献；需要重点看现金、买卖和未解释项。"
     if abs(cash_delta) >= max(50.0, abs(total_delta) * 0.15):
         note += f" 现金变化 {cash_delta:.2f}，说明当天可能存在交易、冻结资金或出入金影响。"
     return note

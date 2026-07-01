@@ -44,11 +44,12 @@ class PortfolioReviewApiTest(unittest.TestCase):
             write_snapshot(
                 root / "acct_2026-06-12T14:00:00Z.json",
                 "2026-06-12T14:00:00Z",
-                total_assets=10600,
-                cash=900,
+                total_assets=15600,
+                cash=-4100,
                 positions=[
                     snapshot_position("US.NVDA", 10, 120, 1200, today_pl=200),
                     snapshot_position("US.AAPL", 10, 90, 900, today_pl=-100),
+                    snapshot_position("US.TSLA", 50, 100, 5000, today_pl=0),
                 ],
             )
             write_snapshot(
@@ -67,13 +68,17 @@ class PortfolioReviewApiTest(unittest.TestCase):
             latest = daily["days"][-1]
             self.assertEqual(status, 200)
             self.assertEqual(daily["day_count"], 2)
-            self.assertEqual(daily["summary"]["latest_total_assets"], 10600)
-            self.assertEqual(latest["total_delta"], 600)
-            self.assertEqual(latest["cash_delta"], -100)
+            self.assertEqual(daily["summary"]["latest_total_assets"], 15600)
+            self.assertEqual(latest["total_delta"], 5600)
+            self.assertEqual(latest["cash_delta"], -5100)
             self.assertEqual(latest["top_contributors"][0]["symbol"], "US.NVDA")
-            self.assertEqual(latest["top_contributors"][0]["market_value_delta"], 200)
+            self.assertEqual(latest["top_contributors"][0]["pnl_contribution"], 200)
             self.assertEqual(latest["top_detractors"][0]["symbol"], "US.AAPL")
+            self.assertEqual(latest["top_detractors"][0]["pnl_contribution"], -100)
             self.assertEqual(latest["top_detractors"][0]["reason"], "size_and_price_changed")
+            self.assertNotIn("US.TSLA", [item["symbol"] for item in latest["top_contributors"]])
+            self.assertEqual(latest["trade_activity"][0]["symbol"], "US.TSLA")
+            self.assertEqual(latest["trade_activity"][0]["trade_notional_delta"], 5000)
             self.assertIn("现金变化", latest["review_note"])
 
     def test_user_memory_and_auto_dream_endpoints(self) -> None:
