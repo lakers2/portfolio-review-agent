@@ -254,6 +254,49 @@ class PortfolioReviewApiTest(unittest.TestCase):
             self.assertEqual(status_decisions, 200)
             self.assertEqual(decisions["decision_log"][0]["note"], "Reviewed concentration warning.")
 
+    def test_ai_chat_answers_with_portfolio_and_recent_information_context(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            snapshot = PortfolioSnapshot(
+                account=AccountSnapshot(
+                    snapshot_id="acct_ai_chat",
+                    broker="moomoo",
+                    account_id="12***89",
+                    account_mode=AccountMode.REAL_READONLY_MOOMOO,
+                    currency="USD",
+                    cash=1000,
+                    buying_power=1000,
+                    total_assets=10000,
+                    market_value=9000,
+                    captured_at="2026-06-12T00:00:00Z",
+                ),
+                positions=[Position("US.NVDA", AssetClass.EQUITY, 10, 100, 250, 2500)],
+            )
+            review = build_portfolio_review(snapshot)
+            write_review_artifacts(review, Path(tmpdir) / "portfolio_reviews")
+            api = PortfolioReviewApi(runs_root=tmpdir, thesis_registry_path=f"{tmpdir}/thesis.json")
+            api.post(
+                "/v1/portfolio-review/information",
+                {
+                    "summary": "AI accelerator demand remains strong.",
+                    "primary_symbol": "NVDA",
+                    "sector_tag": "semiconductors_ai",
+                    "impact_direction": "supports_thesis",
+                    "confidence": "medium",
+                },
+            )
+
+            missing_status, missing = api.post("/v1/portfolio-review/ai-chat", {})
+            status, payload = api.post("/v1/portfolio-review/ai-chat", {"question": "NVDA 最近信息和风险怎么看？"})
+
+            chat = payload["ai_chat"]
+            self.assertEqual(missing_status, 400)
+            self.assertEqual(missing["error"]["code"], "INVALID_AI_CHAT")
+            self.assertEqual(status, 200)
+            self.assertEqual(chat["live_trading"], "forbidden")
+            self.assertIn("US.NVDA", chat["context"]["matched_symbols"])
+            self.assertIn("AI accelerator demand remains strong.", chat["answer"])
+            self.assertIn("当前复盘", chat["answer"])
+
     def test_thesis_upsert_and_show(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             api = PortfolioReviewApi(runs_root=tmpdir, thesis_registry_path=f"{tmpdir}/thesis.json")

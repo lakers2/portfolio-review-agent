@@ -7,6 +7,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlparse
 
 from portfolio_review_agent.action_status import load_action_statuses, update_action_status
+from portfolio_review_agent.ai_conversation import build_ai_chat_response
 from portfolio_review_agent.ask_agent import (
     AskRuntime,
     ask_chat,
@@ -537,6 +538,13 @@ class PortfolioReviewApi:
                 refs=refs,
             )
             return ok({"review_completion": completion})
+        if path == "/v1/portfolio-review/ai-chat":
+            if not payload.get("question"):
+                return error(HTTPStatus.BAD_REQUEST, "INVALID_AI_CHAT", "question is required")
+            try:
+                return ok({"ai_chat": build_ai_chat_response(str(payload["question"]), self.runs_root)})
+            except ValueError as exc:
+                return error(HTTPStatus.BAD_REQUEST, "INVALID_AI_CHAT", str(exc))
         if path == "/v1/portfolio-review/market-data/quote":
             if not payload.get("symbol"):
                 return error(HTTPStatus.BAD_REQUEST, "INVALID_MARKET_DATA_REQUEST", "symbol is required")
