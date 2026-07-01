@@ -27,6 +27,55 @@ class PortfolioReviewApiTest(unittest.TestCase):
             self.assertEqual(status, 200)
             self.assertEqual(summary["reviews"], 0)
 
+    def test_daily_performance_summarizes_account_curve_and_contributors(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir) / "ledger" / "portfolio_snapshots"
+            root.mkdir(parents=True)
+            write_snapshot(
+                root / "acct_2026-06-11T15:00:00Z.json",
+                "2026-06-11T15:00:00Z",
+                total_assets=10000,
+                cash=1000,
+                positions=[
+                    snapshot_position("US.NVDA", 10, 100, 1000),
+                    snapshot_position("US.AAPL", 20, 100, 2000),
+                ],
+            )
+            write_snapshot(
+                root / "acct_2026-06-12T14:00:00Z.json",
+                "2026-06-12T14:00:00Z",
+                total_assets=10600,
+                cash=900,
+                positions=[
+                    snapshot_position("US.NVDA", 10, 120, 1200, today_pl=200),
+                    snapshot_position("US.AAPL", 10, 90, 900, today_pl=-100),
+                ],
+            )
+            write_snapshot(
+                root / "acct_no_data_sync.json",
+                "2026-06-12T15:00:00Z",
+                total_assets=0,
+                cash=0,
+                positions=[],
+                status="no_data",
+            )
+            api = PortfolioReviewApi(runs_root=tmpdir, thesis_registry_path=f"{tmpdir}/thesis.json")
+
+            status, payload = api.get("/v1/portfolio-review/daily-performance")
+
+            daily = payload["daily_performance"]
+            latest = daily["days"][-1]
+            self.assertEqual(status, 200)
+            self.assertEqual(daily["day_count"], 2)
+            self.assertEqual(daily["summary"]["latest_total_assets"], 10600)
+            self.assertEqual(latest["total_delta"], 600)
+            self.assertEqual(latest["cash_delta"], -100)
+            self.assertEqual(latest["top_contributors"][0]["symbol"], "US.NVDA")
+            self.assertEqual(latest["top_contributors"][0]["market_value_delta"], 200)
+            self.assertEqual(latest["top_detractors"][0]["symbol"], "US.AAPL")
+            self.assertEqual(latest["top_detractors"][0]["reason"], "size_and_price_changed")
+            self.assertIn("现金变化", latest["review_note"])
+
     def test_user_memory_and_auto_dream_endpoints(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             api = PortfolioReviewApi(runs_root=tmpdir)
@@ -1755,6 +1804,44 @@ class PortfolioReviewApiTest(unittest.TestCase):
             self.assertEqual(adapter.option_request, ("NVDA", "2026-09-18", "CALL"))
             self.assertEqual(options["option_chain"]["status"], "ok")
             self.assertEqual(options["option_chain"]["contracts"][0]["code"], "US.NVDA260918C150000")
+
+
+def write_snapshot(
+    path: Path,
+    captured_at: str,
+    *,
+    total_assets: float,
+    cash: float,
+    positions: list[dict],
+    status: str = "ok",
+) -> None:
+    path.write_text(
+        json.dumps(
+            {
+                "status": status,
+                "account": {
+                    "snapshot_id": path.stem,
+                    "captured_at": captured_at,
+                    "total_assets": total_assets,
+                    "cash": cash,
+                    "market_value": sum(float(item["market_value"]) for item in positions),
+                },
+                "positions": positions,
+            }
+        ),
+        encoding="utf-8",
+    )
+
+
+def snapshot_position(symbol: str, quantity: float, price: float, market_value: float, today_pl: float = 0.0) -> dict:
+    return {
+        "symbol": symbol,
+        "asset_class": "EQUITY",
+        "quantity": quantity,
+        "market_price": price,
+        "market_value": market_value,
+        "raw": {"today_pl_val": today_pl},
+    }
 
 
 class FakeMarketDataAdapter:

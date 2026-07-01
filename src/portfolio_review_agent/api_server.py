@@ -25,6 +25,7 @@ from portfolio_review_agent.company_memory import (
     update_company_summary_from_analysis,
 )
 from portfolio_review_agent.decision_log import list_decision_entries, log_decision
+from portfolio_review_agent.daily_performance import build_daily_performance
 from portfolio_review_agent.deep_research_automation import (
     build_deep_research_operator_state,
     claim_next_deep_research_operator_package,
@@ -253,6 +254,8 @@ class PortfolioReviewApi:
             return ok({"review_completions": completions})
         if path == "/v1/portfolio-review/trends":
             return ok({"trends": build_review_trends(Path(self.runs_root) / "portfolio_reviews")})
+        if path == "/v1/portfolio-review/daily-performance":
+            return ok({"daily_performance": build_daily_performance(self.runs_root)})
         if path == "/v1/portfolio-review/risk-analytics":
             return ok({"risk_analytics": build_latest_risk_analytics(Path(self.runs_root) / "portfolio_reviews")})
         if path == "/v1/portfolio-review/user-memory":
