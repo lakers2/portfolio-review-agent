@@ -43,6 +43,8 @@ class ReviewAppTest(unittest.TestCase):
         self.assertIn("daily-performance", html)
         self.assertIn("/v1/portfolio-review/daily-performance", html)
         self.assertIn("dailyPerformanceHtml", html)
+        self.assertIn("dailyPointTable", html)
+        self.assertIn("金额明细", html)
         self.assertIn("ai-chat-section", html)
         self.assertIn("ai-chat-messages", html)
         self.assertIn("askAiChat", html)
