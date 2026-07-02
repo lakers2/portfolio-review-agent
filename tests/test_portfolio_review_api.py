@@ -67,10 +67,16 @@ class PortfolioReviewApiTest(unittest.TestCase):
             daily = payload["daily_performance"]
             latest = daily["days"][-1]
             self.assertEqual(status, 200)
+            self.assertEqual(daily["market_timezone"], "America/New_York")
             self.assertEqual(daily["day_count"], 2)
+            self.assertTrue(daily["days"][0]["is_baseline"])
+            self.assertEqual(daily["chart_points"][0]["snapshot_timing"], "intraday")
             self.assertEqual(daily["summary"]["latest_total_assets"], 15600)
             self.assertEqual(latest["total_delta"], 5600)
             self.assertEqual(latest["cash_delta"], -5100)
+            self.assertEqual(latest["reconciliation"]["account_delta"], 5600)
+            self.assertIn("US.NVDA", latest["ai_summary"])
+            self.assertIn("基准", daily["days"][0]["ai_summary"])
             self.assertEqual(latest["top_contributors"][0]["symbol"], "US.NVDA")
             self.assertEqual(latest["top_contributors"][0]["pnl_contribution"], 200)
             self.assertEqual(latest["top_detractors"][0]["symbol"], "US.AAPL")

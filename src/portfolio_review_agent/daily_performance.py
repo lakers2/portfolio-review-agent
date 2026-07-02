@@ -17,12 +17,15 @@ def build_daily_performance(runs_root: str | Path = "runs", timezone: str = "Asi
         previous = snapshot
     return {
         "timezone": timezone,
+        "market_timezone": "America/New_York",
         "day_count": len(days),
         "summary": performance_summary(days),
         "chart_points": [
             {
                 "date": day["date"],
                 "captured_at": day["captured_at"],
+                "snapshot_timing": day["snapshot_timing"],
+                "is_baseline": day["is_baseline"],
                 "total_assets": day["total_assets"],
                 "total_delta": day["total_delta"],
                 "total_delta_pct": day["total_delta_pct"],
@@ -46,12 +49,15 @@ def load_daily_snapshots(root: Path, timezone: str) -> list[dict[str, Any]]:
         if not is_usable_snapshot(payload, account):
             continue
         captured_at = str(account.get("captured_at") or payload.get("captured_at") or "")
-        date_key = local_date_key(captured_at, timezone)
+        date_key = market_date_key(captured_at)
+        payload = dict(payload)
+        payload["_market_date"] = date_key
+        payload["_snapshot_timing"] = market_snapshot_timing(captured_at)
         current = by_day.get(date_key)
         if not current or str((current.get("account") or {}).get("captured_at", "")) < captured_at:
             by_day[date_key] = payload
     rows = list(by_day.values())
-    rows.sort(key=lambda item: str((item.get("account") or {}).get("captured_at", "")))
+    rows.sort(key=lambda item: (str(item.get("_market_date", "")), str((item.get("account") or {}).get("captured_at", ""))))
     return rows
 
 
@@ -89,9 +95,12 @@ def daily_row(snapshot: dict[str, Any], previous: dict[str, Any] | None, timezon
         key=lambda row: abs(row["trade_notional_delta"]),
         reverse=True,
     )
-    return {
-        "date": local_date_key(str(account.get("captured_at", "")), timezone),
+    is_baseline = previous is None
+    day = {
+        "date": snapshot.get("_market_date") or local_date_key(str(account.get("captured_at", "")), timezone),
         "captured_at": account.get("captured_at", ""),
+        "snapshot_timing": snapshot.get("_snapshot_timing", ""),
+        "is_baseline": is_baseline,
         "snapshot_id": account.get("snapshot_id", ""),
         "total_assets": round(total_assets, 4),
         "previous_total_assets": round(previous_total_assets, 4),
@@ -110,8 +119,16 @@ def daily_row(snapshot: dict[str, Any], previous: dict[str, Any] | None, timezon
         "top_detractors": top_detractors[:5],
         "trade_activity": trade_activity[:8],
         "position_contributions": contributions[:12],
-        "review_note": review_note(total_delta, cash_delta, contributions),
+        "reconciliation": {
+            "account_delta": round(total_delta, 4),
+            "pnl_contribution": round(pnl_contribution_sum, 4),
+            "cash_delta": round(cash_delta, 4),
+            "unexplained_delta": round(other_delta, 4),
+        },
     }
+    day["review_note"] = review_note(total_delta, cash_delta, contributions)
+    day["ai_summary"] = daily_ai_summary(day)
+    return day
 
 
 def aggregate_positions(positions: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
@@ -250,6 +267,30 @@ def review_note(total_delta: float, cash_delta: float, contributions: list[dict[
     return note
 
 
+def daily_ai_summary(day: dict[str, Any]) -> str:
+    if day.get("is_baseline"):
+        return "这是第一条收盘口径账户快照，用作后续每日复盘基准。"
+    direction = "上涨" if number(day.get("total_delta")) > 0 else "下跌" if number(day.get("total_delta")) < 0 else "持平"
+    winners = ", ".join(
+        f"{item['symbol']} {item['pnl_contribution']:+.0f}"
+        for item in (day.get("top_contributors") or [])[:3]
+    )
+    losers = ", ".join(
+        f"{item['symbol']} {item['pnl_contribution']:+.0f}"
+        for item in (day.get("top_detractors") or [])[:3]
+    )
+    parts = [f"账户{direction} {number(day.get('total_delta')):+.0f}。"]
+    if winners:
+        parts.append(f"主要正贡献来自 {winners}。")
+    if losers:
+        parts.append(f"主要拖累来自 {losers}。")
+    reconciliation = day.get("reconciliation") or {}
+    unexplained = number(reconciliation.get("unexplained_delta"))
+    if abs(unexplained) > 100:
+        parts.append(f"账户变动与持仓 P/L 之间还有 {unexplained:+.0f} 的差额，需结合现金、交易、冻结资金或汇率/期权估值口径核对。")
+    return "".join(parts)
+
+
 def is_usable_snapshot(payload: dict[str, Any], account: dict[str, Any]) -> bool:
     if payload.get("status") == "no_data":
         return False
@@ -267,6 +308,30 @@ def local_date_key(value: str, timezone: str) -> str:
         return parsed.date().isoformat()
     except ValueError:
         return value[:10]
+
+
+def market_date_key(value: str) -> str:
+    if not value:
+        return ""
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        if parsed.tzinfo:
+            parsed = parsed.astimezone(ZoneInfo("America/New_York"))
+        return parsed.date().isoformat()
+    except ValueError:
+        return value[:10]
+
+
+def market_snapshot_timing(value: str) -> str:
+    if not value:
+        return ""
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        if parsed.tzinfo:
+            parsed = parsed.astimezone(ZoneInfo("America/New_York"))
+        return "after_close" if (parsed.hour, parsed.minute) >= (16, 0) else "intraday"
+    except ValueError:
+        return ""
 
 
 def safe_ratio(numerator: float, denominator: float) -> float:
