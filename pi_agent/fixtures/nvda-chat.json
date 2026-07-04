@@ -1,0 +1,48 @@
+{
+  "question": "NVDA 最近信息和风险怎么看？",
+  "context": {
+    "review": {
+      "review_id": "demo",
+      "created_at": "2026-06-29T09:30:00Z",
+      "account_summary": {"total_assets": 100000, "cash": 9500},
+      "exposure_summary": {"cash_weight": 0.095},
+      "risk_checks": [
+        {
+          "name": "single_position_concentration",
+          "status": "WARN",
+          "affected_symbol": "US.NVDA",
+          "reason": "NVDA weight is above review threshold."
+        }
+      ]
+    },
+    "positions": [
+      {
+        "symbol": "US.NVDA",
+        "asset_class": "equity",
+        "market_value": 18200,
+        "weight": 0.182,
+        "risk_flags": ["single_position_concentration"],
+        "theme_tags": ["semiconductors_ai"]
+      }
+    ],
+    "evidence": [
+      {
+        "evidence_id": "ev1",
+        "symbol": "US.NVDA",
+        "summary": "AI accelerator demand remains strong.",
+        "impact_direction": "supports_thesis",
+        "confidence": "medium"
+      }
+    ],
+    "sources": [],
+    "company_summaries": [
+      {
+        "symbol": "US.NVDA",
+        "stance": "constructive",
+        "confidence": "medium",
+        "thesis_view": "Demand remains constructive but valuation risk should be monitored."
+      }
+    ],
+    "theme_summaries": []
+  }
+}

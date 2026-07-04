@@ -1,0 +1,17 @@
+{
+  "name": "portfolio-review-pi-agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Pi sidecar for Portfolio Review Agent AI chat.",
+  "scripts": {
+    "smoke": "node src/agent.mjs < fixtures/nvda-chat.json"
+  },
+  "dependencies": {
+    "@earendil-works/pi-agent-core": "0.80.2",
+    "@earendil-works/pi-ai": "0.80.2"
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  }
+}
