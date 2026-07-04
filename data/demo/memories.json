@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "notes": "Mock local memory for the Pi Agent demo. This is not user private data.",
+  "memories": [
+    {
+      "id": "demo_memory_style_1",
+      "category": "investment_style",
+      "text": "The demo user prefers medium-to-long-term thesis work over intraday trading.",
+      "confidence": "high",
+      "source": "demo_seed",
+      "createdAt": "2026-07-04T00:00:00Z"
+    },
+    {
+      "id": "demo_memory_guardrail_1",
+      "category": "guardrail",
+      "text": "Answers must distinguish facts from inference and avoid deterministic buy or sell instructions.",
+      "confidence": "high",
+      "source": "demo_seed",
+      "createdAt": "2026-07-04T00:00:00Z"
+    },
+    {
+      "id": "demo_memory_focus_1",
+      "category": "focus_area",
+      "text": "Current demo focus areas are AI infrastructure, semiconductors, memory, optical networking, and portfolio overlap.",
+      "confidence": "medium",
+      "source": "demo_seed",
+      "createdAt": "2026-07-04T00:00:00Z"
+    }
+  ]
+}

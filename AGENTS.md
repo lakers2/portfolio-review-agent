@@ -40,6 +40,25 @@ Before starting non-trivial project work:
 - Do not commit real broker account snapshots, raw broker payloads, screenshots, PDFs, tokens, credentials, private notes, or local databases.
 - Preserve the safety boundary documented in `README.md`, `SECURITY.md`, and `CONTRIBUTING.md`.
 
+## Local Demo Track
+
+This repository also has a local demo track documented in:
+
+- `docs/product/prd.local-demo.md`
+- `docs/tech/architecture.local-demo.md`
+- `docs/agents/agent-work-pack.local-demo.md`
+- `docs/project-structure.local-demo.md`
+
+For local demo work:
+
+- Treat `data/demo/` as committed mock data only.
+- Do not place real account data, private notes, screenshots, PDFs, broker payloads, tokens, credentials, or local databases in `data/demo/`.
+- Prefer a single Pi Agent controller plus local tool functions.
+- Do not build a complex multi-agent runtime for the demo.
+- Do not connect demo P0 work to real broker, real trading, real market-data, or real news-fetching systems.
+- If Pi SDK integration blocks progress, add a clear adapter and local mock fallback before continuing the demo.
+- Keep current Python read-only portfolio review behavior intact unless the human explicitly asks to replace it.
+
 ## Rule Evolution
 
 - Do not update the universal rules repo from project experience without explicit human approval.

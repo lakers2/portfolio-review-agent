@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "notes": "Mock research tasks for local demo. These are not queued deep-research jobs.",
+  "researchTasks": [
+    {
+      "id": "demo_task_memory_overlap",
+      "title": "Check memory-cycle overlap in MU, SOXL, and NVDA LEAP",
+      "question": "Are MU, SOXL, and the NVDA LEAP all expressing the same AI capex and memory-cycle thesis?",
+      "status": "created",
+      "relatedSymbols": ["MU", "SOXL", "NVDA"],
+      "relatedThemes": ["memory", "HBM", "AI infrastructure"],
+      "summary": "Initial demo task for concentration and overlap analysis.",
+      "createdAt": "2026-07-04T08:00:00Z",
+      "updatedAt": "2026-07-04T08:00:00Z"
+    },
+    {
+      "id": "demo_task_optical_modules",
+      "title": "Map optical-module upside to AI data-center buildout",
+      "question": "What would make COHR a differentiated optical-networking idea rather than another AI infrastructure proxy?",
+      "status": "mock_completed",
+      "relatedSymbols": ["COHR", "NVDA"],
+      "relatedThemes": ["optical networking", "AI data center"],
+      "summary": "Demo conclusion: COHR adds a different layer of the AI stack, but demand is still tied to data-center capex.",
+      "createdAt": "2026-07-03T08:00:00Z",
+      "updatedAt": "2026-07-04T07:30:00Z"
+    }
+  ]
+}

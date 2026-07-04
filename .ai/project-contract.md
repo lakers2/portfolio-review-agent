@@ -1,7 +1,7 @@
 # Project Contract
 
 Created at: 2026-07-04 11:34 CST
-Last amended at: 2026-07-04 11:34 CST
+Last amended at: 2026-07-04 14:44 CST
 Prepared by: Codex
 Status: active
 
@@ -127,3 +127,49 @@ Reason:
 Impact on acceptance criteria:
 Human approval:
 ```
+
+## Amendment
+
+Date: 2026-07-04 14:05 CST
+Source: Human requested dashboard simplification: delete the "韭哥观察" module, merge industry and company research, and remove the "Advanced" module.
+Change: Add a UI-focused task to simplify the review dashboard navigation and page routing.
+Reason: The current dashboard has separate sidebar modules that should be consolidated or hidden.
+Impact on acceptance criteria: Adds the following acceptance criteria for this work:
+- [x] Remove the visible "韭哥观察" dashboard module and route.
+- [x] Replace separate Industry Research and Company Research navigation with one Research route.
+- [x] Show both industry and company research sections on the merged Research page.
+- [x] Remove the visible Advanced navigation module and make stale advanced hashes route to a remaining page.
+- [x] Update affected UI tests and verify the review app still renders.
+Human approval: Direct request in thread.
+
+## Amendment
+
+Date: 2026-07-04 14:44 CST
+Source: Human asked Codex to take A0 Demo Architect Agent responsibility and execute it.
+Change: Add A0 scaffolding task for local demo architecture.
+Reason: The local demo docs are in place; the project now needs initial demo data, rule entrypoint updates, and minimal type boundaries.
+Impact on acceptance criteria: Adds the following acceptance criteria for this work:
+- [x] Update `AGENTS.md` with the local demo track scope and constraints.
+- [x] Add `data/demo/holdings.json`.
+- [x] Add `data/demo/news.json`.
+- [x] Add `data/demo/research_tasks.json`.
+- [x] Add `data/demo/notifications.json`.
+- [x] Add `data/demo/blind_box_candidates.json`.
+- [x] Add `data/demo/memories.json`.
+- [x] Add minimal demo type definitions for the current Python baseline.
+- [x] Validate JSON files and Python syntax.
+Human approval: Direct request in thread.
+
+## Amendment
+
+Date: 2026-07-04 14:27 CST
+Source: Human provided a local demo simplification plan and requested PRD, technical plan, and a new project structure.
+Change: Add a documentation task for the Pi Agent local demo track.
+Reason: The repository needs clear product and engineering direction before implementation work starts.
+Impact on acceptance criteria: Adds the following acceptance criteria for this work:
+- [x] Add a local demo PRD under `docs/product/`.
+- [x] Add a local demo technical architecture under `docs/tech/`.
+- [x] Add an agent work pack under `docs/agents/`.
+- [x] Add a project structure document that maps target structure to the current Python baseline.
+- [x] Preserve the read-only safety boundary and keep generated/private data out of git.
+Human approval: Direct request in thread.

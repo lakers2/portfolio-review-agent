@@ -1,12 +1,12 @@
 # Progress
 
 Current status: completed
-Last updated: 2026-07-04 11:34 CST
+Last updated: 2026-07-04 14:53 CST
 Prepared by: Codex
 
 ## Current Goal
 
-Integrate `/Users/welcome/Documents/codex-rules` into `portfolio-review-agent` by adding a Codex bootstrap entrypoint and project-local `.ai` rule/state artifacts.
+Execute the A0 Demo Architect Agent task by adding local demo scaffolding, mock data, and minimal type boundaries.
 
 ## Plan
 
@@ -23,6 +23,18 @@ Integrate `/Users/welcome/Documents/codex-rules` into `portfolio-review-agent` b
 - Added frozen `.ai/agent-rules.snapshot.md`.
 - Added `.ai/project-contract.md`, `.ai/progress.md`, `.ai/loop-log.md`, `.ai/lessons.inbox.md`, and `.ai/rules-trace.md`.
 - Preserved project-local read-only trading and private-data safeguards in the snapshot.
+- Removed the visible Jiuge observation dashboard module.
+- Replaced separate Industry Research and Company Research navigation with one Research route.
+- Moved industry and company research sections onto the merged Research page.
+- Removed the visible Advanced navigation module and routed stale advanced hashes back to Account Overview.
+- Updated UI tests for the new dashboard module contract.
+- Added `docs/product/prd.local-demo.md`.
+- Added `docs/tech/architecture.local-demo.md`.
+- Added `docs/agents/agent-work-pack.local-demo.md`.
+- Added `docs/project-structure.local-demo.md`.
+- Updated `AGENTS.md` with the local demo track scope and constraints.
+- Added initial mock data under `data/demo/`.
+- Added minimal Python demo type definitions in `src/portfolio_review_agent/demo_types.py`.
 
 ## In Progress
 
@@ -34,7 +46,7 @@ Integrate `/Users/welcome/Documents/codex-rules` into `portfolio-review-agent` b
 
 ## Next Step
 
-- Future non-trivial Codex work should read `AGENTS.md`, use `.ai/agent-rules.snapshot.md` as frozen, and update `.ai/project-contract.md`, `.ai/progress.md`, and `.ai/loop-log.md` as work proceeds.
+- A0 scaffolding is complete. Next implementation step is A1/A2/A4: Pi Agent adapter, portfolio demo tools, and research/notification/blind-box mock tools.
 
 ## Contract Coverage
 

@@ -20,6 +20,66 @@ This file records execution facts, decisions, verification evidence, failures, r
 
 Add new entries below this line.
 
+## [2026-07-04 14:05 CST] Planner | dashboard module simplification scoped
+
+- Changed: Amended `.ai/project-contract.md` and `.ai/progress.md` for the dashboard module request.
+- Reason: The user asked to remove the visible Jiuge observation module, merge industry/company research, and remove the Advanced module.
+- Verification: Pending implementation and tests.
+- Evidence: Target file is `src/portfolio_review_agent/review_app.py`; affected tests are in `tests/test_review_app.py`.
+- Contract criteria: New amendment criteria added for visible navigation and route behavior.
+- Result: Work in progress.
+- Next: Patch dashboard routing/sections and update UI tests.
+
+## [2026-07-04 14:18 CST] Evaluator | dashboard module simplification completed
+
+- Changed: Updated `src/portfolio_review_agent/review_app.py` routing/navigation and `tests/test_review_app.py` UI expectations.
+- Reason: The dashboard should expose a single Research module, no visible Jiuge observation module, and no visible Advanced module.
+- Verification: `PYTHONPATH=src .venv/bin/python -m unittest tests.test_review_app`; `PYTHONPATH=src .venv/bin/python -m unittest discover -s tests`; local `/review` HTML check; in-app browser DOM check.
+- Evidence: 2 review app tests passed; 141 full tests passed; sidebar nav contains Account, Daily, AI Chat, Research, Investment Suggestions, and Trade Journal only; Research page includes 6 merged research sections.
+- Contract criteria: All dashboard simplification amendment criteria satisfied.
+- Result: Complete.
+- Next: Await human review or commit request.
+
+## [2026-07-04 14:27 CST] Planner | local demo documentation scoped
+
+- Changed: Amended `.ai/project-contract.md` and `.ai/progress.md` for the Pi Agent local demo documentation request.
+- Reason: The user provided a simplification plan and asked for PRD, technical plan, and new project structure.
+- Verification: Pending document creation and link/status checks.
+- Evidence: Source attachment `/Users/welcome/.codex/attachments/54a46874-29d8-4ba4-a7b8-916fe981f619/pasted-text.txt`.
+- Contract criteria: Add local demo PRD, technical architecture, agent work pack, and project structure docs.
+- Result: Work in progress.
+- Next: Create documentation files under `docs/`.
+
+## [2026-07-04 14:36 CST] Evaluator | local demo documentation completed
+
+- Changed: Added local demo planning docs under `docs/product`, `docs/tech`, `docs/agents`, and `docs/project-structure.local-demo.md`.
+- Reason: The repository needs a clear PRD, technical plan, agent split, and target/current project structure before implementing the Pi Agent demo.
+- Verification: Listed docs with `find docs -maxdepth 3 -type f`; searched key terms across the new documents with `rg`.
+- Evidence: New docs cover Desktop Pet, single Pi Agent runtime, local tools, `data/demo/*.json`, project structure, migration from current Python baseline, and agent work packs A0-A5.
+- Contract criteria: All local demo documentation amendment criteria satisfied.
+- Result: Complete.
+- Next: Await human review or move to A0 data scaffolding.
+
+## [2026-07-04 14:44 CST] Planner | A0 demo architect task scoped
+
+- Changed: Amended `.ai/project-contract.md` and `.ai/progress.md` for A0 Demo Architect execution.
+- Reason: The user asked Codex to take the A0 role and execute it.
+- Verification: Pending JSON and Python syntax validation.
+- Evidence: A0 scope from `docs/agents/agent-work-pack.local-demo.md`.
+- Contract criteria: Update `AGENTS.md`, add `data/demo/*.json`, add minimal Python demo type definitions.
+- Result: Work in progress.
+- Next: Patch A0 scaffolding files.
+
+## [2026-07-04 14:53 CST] Evaluator | A0 demo architect scaffolding completed
+
+- Changed: Updated `AGENTS.md`; added `data/demo/holdings.json`, `news.json`, `research_tasks.json`, `notifications.json`, `blind_box_candidates.json`, and `memories.json`; added `src/portfolio_review_agent/demo_types.py`.
+- Reason: A0 needed local demo scope, mock data, and a minimal type boundary before tool/runtime/UI agents begin implementation.
+- Verification: Parsed all `data/demo/*.json` with Python and checked expected top-level keys; compiled `src/portfolio_review_agent/demo_types.py`; scanned demo files for sensitive-data keywords.
+- Evidence: JSON validation reported 10 holdings, 4 news items, 2 research tasks, 3 notifications, 4 blind-box candidates, and 3 memories. Keyword scan only matched safety text and mock-data notes.
+- Contract criteria: All A0 scaffolding criteria satisfied.
+- Result: Complete.
+- Next: A1/A2/A4 can implement Pi Agent adapter, portfolio tools, and research/notification/blind-box tools.
+
 ## [2026-07-04 11:34 CST] Planner | bootstrap contract established
 
 - Changed: Created `.ai/project-contract.md` for the codex-rules integration task.

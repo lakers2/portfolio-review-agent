@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "notes": "Mock notifications for the Desktop Pet demo.",
+  "notifications": [
+    {
+      "id": "demo_notification_semis_concentration",
+      "type": "portfolio_risk",
+      "priority": "high",
+      "title": "Semiconductor exposure is clustered",
+      "message": "NVDA, MU, SOXL, QCOM, COHR, and the NVDA LEAP all lean on the AI hardware cycle. Review overlap before adding more.",
+      "relatedSymbols": ["NVDA", "MU", "SOXL", "QCOM", "COHR"],
+      "relatedThemes": ["AI infrastructure", "memory", "semiconductors"],
+      "action": {
+        "type": "open_chat",
+        "payload": {
+          "prompt": "Explain my semiconductor concentration risk."
+        }
+      },
+      "createdAt": "2026-07-04T08:30:00Z"
+    },
+    {
+      "id": "demo_notification_hbm_note",
+      "type": "news_event",
+      "priority": "medium",
+      "title": "HBM mock note affects MU and SOXL",
+      "message": "A demo HBM note supports the memory thesis but also strengthens the same overlap warning.",
+      "relatedSymbols": ["MU", "SOXL", "NVDA"],
+      "relatedThemes": ["HBM", "memory"],
+      "action": {
+        "type": "create_research_task",
+        "payload": {
+          "title": "Review HBM thesis and portfolio overlap"
+        }
+      },
+      "createdAt": "2026-07-04T07:45:00Z"
+    },
+    {
+      "id": "demo_notification_blind_box",
+      "type": "blind_box",
+      "priority": "low",
+      "title": "Opportunity discovery is ready",
+      "message": "Try the blind box to surface one mock candidate outside the current core holdings.",
+      "relatedSymbols": [],
+      "relatedThemes": ["opportunity discovery"],
+      "action": {
+        "type": "open_dashboard",
+        "payload": {
+          "section": "blind_box"
+        }
+      },
+      "createdAt": "2026-07-04T06:00:00Z"
+    }
+  ]
+}

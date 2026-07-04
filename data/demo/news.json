@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "notes": "Mock news/link records for local demo link analysis. No real fetching is implied.",
+  "news": [
+    {
+      "id": "demo_news_hbm_capacity",
+      "urlPattern": "hbm",
+      "title": "HBM capacity checks suggest memory supply remains tight",
+      "source": "demo-research-note",
+      "publishedAt": "2026-07-03T13:30:00Z",
+      "summary": "Mock note: AI accelerator demand keeps HBM supply tight, which may support memory pricing but also raises capex-cycle risk.",
+      "relatedSymbols": ["MU", "NVDA", "SOXL"],
+      "relatedThemes": ["memory", "HBM", "AI infrastructure"],
+      "importance": "high",
+      "relationToPortfolio": "Supports the memory thesis, but increases overlap risk because MU, SOXL, and NVDA LEAP all depend on the same AI capex cycle."
+    },
+    {
+      "id": "demo_news_optical_800g",
+      "urlPattern": "800g",
+      "title": "800G optical demand remains linked to AI cluster buildouts",
+      "source": "demo-blog",
+      "publishedAt": "2026-07-02T10:00:00Z",
+      "summary": "Mock note: optical component demand may benefit from data-center network upgrades as AI clusters scale.",
+      "relatedSymbols": ["COHR", "NVDA"],
+      "relatedThemes": ["optical networking", "AI data center"],
+      "importance": "medium",
+      "relationToPortfolio": "Connects COHR to the same AI infrastructure theme already represented by NVDA and QQQ."
+    },
+    {
+      "id": "demo_news_china_internet",
+      "urlPattern": "china-internet",
+      "title": "China internet platforms show signs of operating leverage",
+      "source": "demo-public-account",
+      "publishedAt": "2026-07-01T09:15:00Z",
+      "summary": "Mock note: platform companies may benefit from cost discipline and modest ad recovery, but policy and macro risk remain high.",
+      "relatedSymbols": ["KWEB"],
+      "relatedThemes": ["China internet", "platform recovery"],
+      "importance": "medium",
+      "relationToPortfolio": "Relevant to the KWEB sleeve; not tightly correlated with semiconductor exposure."
+    },
+    {
+      "id": "demo_news_dividend_rotation",
+      "urlPattern": "dividend",
+      "title": "Dividend factor regains attention during growth-stock volatility",
+      "source": "demo-market-brief",
+      "publishedAt": "2026-06-30T21:00:00Z",
+      "summary": "Mock note: dividend equities may dampen portfolio volatility if growth and semiconductor positions pull back.",
+      "relatedSymbols": ["SCHD"],
+      "relatedThemes": ["dividend", "defensive income"],
+      "importance": "low",
+      "relationToPortfolio": "Useful as a ballast discussion for the current tech-heavy demo portfolio."
+    }
+  ]
+}

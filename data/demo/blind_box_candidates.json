@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "notes": "Mock blind-box candidates for opportunity discovery. These are research leads, not buy recommendations.",
+  "candidates": [
+    {
+      "id": "demo_blind_box_astl",
+      "symbol": "ASTL",
+      "name": "Algoma Steel Group",
+      "theme": "industrial value",
+      "whySelected": "Low-overlap industrial candidate that can diversify away from semiconductor beta in the demo portfolio.",
+      "catalysts": ["pricing recovery", "capacity discipline", "infrastructure demand"],
+      "risks": ["cyclical demand", "commodity price pressure", "balance-sheet sensitivity"],
+      "relationToPortfolio": "Adds a non-tech research lead and tests whether the user wants more cyclical diversification.",
+      "suggestedNextAction": "create_research_task"
+    },
+    {
+      "id": "demo_blind_box_lite",
+      "symbol": "LITE",
+      "name": "Lumentum Holdings",
+      "theme": "optical networking",
+      "whySelected": "Adjacent to COHR and optical modules, useful for peer comparison rather than immediate action.",
+      "catalysts": ["AI cluster networking", "telecom recovery", "margin improvement"],
+      "risks": ["customer concentration", "inventory cycles", "competition"],
+      "relationToPortfolio": "Helps evaluate whether COHR is the best expression of the optical-networking thesis.",
+      "suggestedNextAction": "create_research_task"
+    },
+    {
+      "id": "demo_blind_box_tsm",
+      "symbol": "TSM",
+      "name": "Taiwan Semiconductor Manufacturing",
+      "theme": "semiconductor foundry",
+      "whySelected": "Core foundry proxy that can compare with current fabless, memory, and leveraged semiconductor exposure.",
+      "catalysts": ["advanced-node demand", "AI accelerator supply chain", "margin resilience"],
+      "risks": ["geopolitical risk", "capex intensity", "customer concentration"],
+      "relationToPortfolio": "Highly related to the semiconductor book; useful for thesis comparison, not diversification.",
+      "suggestedNextAction": "add_to_watchlist"
+    },
+    {
+      "id": "demo_blind_box_pdd",
+      "symbol": "PDD",
+      "name": "PDD Holdings",
+      "theme": "China consumer internet",
+      "whySelected": "China internet candidate that can be compared with KWEB for single-stock vs ETF expression.",
+      "catalysts": ["international marketplace growth", "operating leverage", "consumer recovery"],
+      "risks": ["regulatory pressure", "competition", "margin sustainability"],
+      "relationToPortfolio": "Tests whether KWEB should remain ETF-only or be paired with a focused single-name study.",
+      "suggestedNextAction": "create_research_task"
+    }
+  ]
+}
