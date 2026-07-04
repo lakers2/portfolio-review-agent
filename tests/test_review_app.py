@@ -45,6 +45,7 @@ class ReviewAppTest(unittest.TestCase):
         self.assertIn("dailyPerformanceHtml", html)
         self.assertIn("dailyPointTable", html)
         self.assertIn("金额明细", html)
+        self.assertIn("const rows=[...points].reverse()", html)
         self.assertIn("AI 收盘总结", html)
         self.assertIn("账户变动核对", html)
         self.assertIn("displaySnapshotTiming", html)
