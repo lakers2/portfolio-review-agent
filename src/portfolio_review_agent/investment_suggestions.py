@@ -382,6 +382,9 @@ def rank_and_mark_duplicates(rows: list[dict[str, Any]]) -> list[dict[str, Any]]
 
 
 def suggestion_dedupe_key(suggestion: dict[str, Any]) -> str:
+    source_refs = ",".join(sorted(str(item) for item in suggestion.get("source_refs", []) if str(item)))
+    if str(suggestion.get("source_origin", "")) == "x_blogger_monitor" and source_refs:
+        return "|".join([str(suggestion.get("source_origin", "")), source_refs])
     symbols = ",".join(sorted(str(item) for item in suggestion.get("affected_symbols", []) if str(item)))
     themes = ",".join(sorted(str(item) for item in suggestion.get("affected_themes", []) if str(item)))
     recommendation = " ".join(str(suggestion.get("recommendation", "")).lower().split())

@@ -42,6 +42,16 @@ class SourceIngestionTest(unittest.TestCase):
             self.assertEqual(analysis["impact_direction"], "weakens_thesis")
             self.assertIn("thesis_warning", analysis["impact_classification"]["tags"])
 
+    def test_english_source_gets_chinese_translation_field(self) -> None:
+        source = build_source_item(
+            source_type="web_page",
+            title="Valuation risk note",
+            content="Watch valuation risk before adding to crowded AI winners.",
+        )
+
+        self.assertIn("zh-CN", source["translations"])
+        self.assertIn("估值风险", source["translations"]["zh-CN"]["content"])
+
     def test_duplicate_source_reuses_existing_record_by_content_hash(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             first = build_source_item(source_type="advisor_note", content="Same advisor note.")

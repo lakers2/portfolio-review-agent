@@ -20,6 +20,9 @@ def main() -> int:
     parser.add_argument("--security-firm", default="NONE")
     parser.add_argument("--risk-policy", default="data/risk_policy.json")
     parser.add_argument("--include-auto-dream", action="store_true")
+    parser.add_argument("--include-x-blogger-monitor", action="store_true")
+    parser.add_argument("--x-blogger", action="append", default=[])
+    parser.add_argument("--x-blogger-limit", type=int, default=20)
     args = parser.parse_args()
 
     result = run_daily_cycle(
@@ -34,6 +37,9 @@ def main() -> int:
         security_firm=args.security_firm,
         risk_policy_path=args.risk_policy,
         include_auto_dream=args.include_auto_dream,
+        include_x_blogger_monitor=args.include_x_blogger_monitor,
+        x_bloggers=args.x_blogger or None,
+        x_blogger_limit=args.x_blogger_limit,
     )
     print(json.dumps(result, indent=2, sort_keys=True))
     return 0

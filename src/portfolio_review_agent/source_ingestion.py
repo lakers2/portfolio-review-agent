@@ -11,6 +11,7 @@ from urllib.request import ProxyHandler, Request, build_opener, urlopen
 
 from portfolio_review_agent.information_import import build_information_analysis
 from portfolio_review_agent.models import new_id, now_utc, to_jsonable
+from portfolio_review_agent.source_translation import attach_zh_translation
 
 
 MAX_FETCH_BYTES = 1_000_000
@@ -32,7 +33,7 @@ def build_source_item(
     normalized_content = collapse_whitespace(raw_content or content or title)
     content_hash = sha256_text(normalized_content) if normalized_content else ""
     dedupe_key = f"url:{normalized_url}" if normalized_url else f"content:{content_hash}" if content_hash else ""
-    return {
+    item = {
         "source_id": new_id("src"),
         "created_at": now_utc(),
         "source_type": source_type,
@@ -51,6 +52,7 @@ def build_source_item(
         "fetch_metadata": fetch_metadata or {},
         "immutable_raw": True,
     }
+    return attach_zh_translation(item)
 
 
 def build_url_source_item(

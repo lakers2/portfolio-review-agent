@@ -1,9 +1,13 @@
 from __future__ import annotations
 
 import json
+import shutil
+import subprocess
+import sys
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import Any, Callable
 from urllib.parse import unquote, urlparse
 
 from portfolio_review_agent.action_status import load_action_statuses, update_action_status
@@ -127,6 +131,7 @@ from portfolio_review_agent.trade_change_queue import (
 )
 from portfolio_review_agent.trends import build_review_trends
 from portfolio_review_agent.user_memory import build_memory_entry, load_user_memory, upsert_memory_entries
+from portfolio_review_agent.x_blogger_tracking import build_x_blogger_tracking
 
 
 class ReusableThreadingHTTPServer(ThreadingHTTPServer):
@@ -266,6 +271,8 @@ class PortfolioReviewApi:
             return ok({"market_data": build_market_data_status(self.market_data_adapter)})
         if path == "/v1/portfolio-review/sources":
             return ok({"sources": list_source_items(Path(self.runs_root) / "sources")})
+        if path == "/v1/portfolio-review/x-bloggers":
+            return ok({"x_blogger_tracking": build_x_blogger_tracking(self.runs_root)})
         if path == "/v1/portfolio-review/company-summaries":
             return ok({"company_summaries": list_company_summaries(Path(self.runs_root) / "company_memory")})
         if path.startswith("/v1/portfolio-review/dossiers/company/"):
@@ -351,6 +358,18 @@ class PortfolioReviewApi:
                     session_id=str(payload.get("session_id") or "") or None,
                     company=str(payload.get("company", "")),
                 )
+            )
+        if path == "/v1/portfolio-review/discussion/open-chrome":
+            prompt = str(payload.get("prompt", ""))
+            if not prompt.strip():
+                return error(HTTPStatus.BAD_REQUEST, "INVALID_DISCUSSION_PROMPT", "prompt is required")
+            return ok(
+                {
+                    "discussion": open_discussion_context_in_chrome(
+                        prompt,
+                        url=str(payload.get("url", "https://chatgpt.com/")),
+                    )
+                }
             )
         if path == "/v1/portfolio-review/reviews/run":
             account_mode = AccountMode(str(payload.get("account_mode", AccountMode.REAL_READONLY_MOOMOO.value)))
@@ -1436,6 +1455,7 @@ class Handler(BaseHTTPRequestHandler):
         body = json.dumps(to_jsonable(payload), indent=2, sort_keys=True).encode("utf-8")
         self.send_response(int(status))
         self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -1444,6 +1464,7 @@ class Handler(BaseHTTPRequestHandler):
         body = html.encode("utf-8")
         self.send_response(int(status))
         self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -1458,6 +1479,54 @@ def ok(payload: dict) -> tuple[int, dict]:
 
 def error(status: HTTPStatus, code: str, message: str) -> tuple[int, dict]:
     return int(status), {"error": {"code": code, "message": message}}
+
+
+def open_discussion_context_in_chrome(
+    prompt: str,
+    url: str = "https://chatgpt.com/",
+    run_command: Callable[..., Any] = subprocess.run,
+) -> dict:
+    safe_url = normalize_discussion_url(url)
+    result = {
+        "copied_to_clipboard": False,
+        "opened_in_chrome": False,
+        "url": safe_url,
+        "prompt_chars": len(prompt),
+        "copy_error": "",
+        "open_error": "",
+        "live_trading": "forbidden",
+    }
+    try:
+        run_command(
+            ["pbcopy"],
+            input=prompt.encode("utf-8"),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=True,
+        )
+        result["copied_to_clipboard"] = True
+    except Exception as exc:  # pragma: no cover - depends on host clipboard availability.
+        result["copy_error"] = str(exc)
+    try:
+        if sys.platform == "darwin":
+            run_command(["open", "-a", "Google Chrome", safe_url], stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
+        else:
+            chrome = shutil.which("google-chrome") or shutil.which("chromium") or shutil.which("chromium-browser")
+            if not chrome:
+                raise RuntimeError("Chrome executable not found")
+            run_command([chrome, "--new-window", safe_url], stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
+        result["opened_in_chrome"] = True
+    except Exception as exc:  # pragma: no cover - depends on host Chrome availability.
+        result["open_error"] = str(exc)
+    return result
+
+
+def normalize_discussion_url(url: str) -> str:
+    fallback = "https://chatgpt.com/"
+    parsed = urlparse(str(url or "").strip())
+    if parsed.scheme == "https" and parsed.netloc in {"chatgpt.com", "chat.openai.com"}:
+        return parsed.geturl()
+    return fallback
 
 
 def deep_research_result_sources(task: dict, payload: dict) -> list[dict]:

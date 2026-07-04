@@ -31,6 +31,9 @@ def run_daily_cycle(
     security_firm: str = "NONE",
     risk_policy_path: str = "data/risk_policy.json",
     include_auto_dream: bool = False,
+    include_x_blogger_monitor: bool = False,
+    x_bloggers: list[str] | None = None,
+    x_blogger_limit: int = 20,
 ) -> dict[str, Any]:
     cycle = {
         "cycle_id": new_id("cycle"),
@@ -69,6 +72,29 @@ def run_daily_cycle(
         cycle["review_id"] = review.review_id
         if review.status == "no_data":
             cycle["status"] = "degraded"
+        if include_x_blogger_monitor:
+            from portfolio_review_agent.x_blogger_monitor import run_x_blogger_monitor
+
+            try:
+                monitor = run_x_blogger_monitor(
+                    bloggers=x_bloggers,
+                    limit=x_blogger_limit,
+                    runs_root=runs_root,
+                )
+                cycle["steps"].append(
+                    {
+                        "name": "x_blogger_monitor",
+                        "ok": monitor["status"] in {"completed", "degraded"},
+                        "status": monitor["status"],
+                        "run_id": monitor["run_id"],
+                    }
+                )
+                if monitor["status"] != "completed" and cycle["status"] == "completed":
+                    cycle["status"] = "degraded"
+            except Exception as exc:
+                cycle["steps"].append({"name": "x_blogger_monitor", "ok": False, "error": str(exc)})
+                if cycle["status"] == "completed":
+                    cycle["status"] = "degraded"
         if include_auto_dream:
             from portfolio_review_agent.auto_dream import run_auto_dream
 

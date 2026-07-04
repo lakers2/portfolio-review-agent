@@ -1,4 +1,5 @@
 import json
+import plistlib
 import tempfile
 import threading
 import unittest
@@ -7,8 +8,13 @@ from pathlib import Path
 from urllib.parse import quote
 from unittest.mock import patch
 
-from portfolio_review_agent.api_server import PortfolioReviewApi
+from portfolio_review_agent.api_server import (
+    PortfolioReviewApi,
+    normalize_discussion_url,
+    open_discussion_context_in_chrome,
+)
 from portfolio_review_agent.deep_research_inbox import process_deep_research_results_inbox
+from portfolio_review_agent.launchd import build_launchd_plist, build_x_blogger_monitor_launchd_plan
 from portfolio_review_agent.market_data import UnconfiguredMarketDataAdapter
 from portfolio_review_agent.models import AccountMode, AccountSnapshot, AssetClass, PortfolioSnapshot, Position
 from portfolio_review_agent.portfolio_review import build_portfolio_review, write_review_artifacts
@@ -112,6 +118,64 @@ class PortfolioReviewApiTest(unittest.TestCase):
             self.assertEqual(dream["auto_dream"]["live_trading"], "forbidden")
             self.assertEqual(status_latest, 200)
             self.assertEqual(latest["auto_dream"]["dream_id"], dream["auto_dream"]["dream_id"])
+
+    def test_x_blogger_tracking_endpoint_lists_configured_bloggers(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            plist_path = root / "launchd" / "com.portfolio-review-agent.x-blogger-monitor.plist"
+            plist_path.parent.mkdir(parents=True)
+            plan = build_x_blogger_monitor_launchd_plan(tmpdir, blogger="https://x.com/aleabitoreddit")
+            plist_path.write_bytes(plistlib.dumps(build_launchd_plist(plan), sort_keys=True))
+            (root / "x_blogger_monitor").mkdir()
+            (root / "x_blogger_monitor" / "latest.json").write_text(
+                json.dumps(
+                    {
+                        "run_id": "xmon_test",
+                        "created_at": "2026-06-29T07:00:00Z",
+                        "status": "completed",
+                        "bloggers": [{"handle": "aleabitoreddit", "status": "completed", "new_posts": 2}],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            api = PortfolioReviewApi(runs_root=tmpdir)
+
+            status, payload = api.get("/v1/portfolio-review/x-bloggers")
+
+            self.assertEqual(status, 200)
+            tracking = payload["x_blogger_tracking"]
+            self.assertEqual(tracking["count"], 1)
+            self.assertEqual(tracking["bloggers"][0]["handle"], "aleabitoreddit")
+            self.assertEqual(tracking["bloggers"][0]["new_posts"], 2)
+
+    def test_discussion_context_helper_copies_and_opens_chrome(self) -> None:
+        calls = []
+
+        def fake_run(args, **kwargs):
+            calls.append((args, kwargs))
+
+        with patch("portfolio_review_agent.api_server.sys.platform", "darwin"):
+            result = open_discussion_context_in_chrome("discussion context", run_command=fake_run)
+
+        self.assertTrue(result["copied_to_clipboard"])
+        self.assertTrue(result["opened_in_chrome"])
+        self.assertEqual(result["live_trading"], "forbidden")
+        self.assertEqual(calls[0][0], ["pbcopy"])
+        self.assertEqual(calls[0][1]["input"], b"discussion context")
+        self.assertIn("Google Chrome", calls[1][0])
+        self.assertIn("https://chatgpt.com/", calls[1][0])
+
+    def test_discussion_context_endpoint_requires_prompt(self) -> None:
+        api = PortfolioReviewApi()
+
+        status, payload = api.post("/v1/portfolio-review/discussion/open-chrome", {"prompt": ""})
+
+        self.assertEqual(status, 400)
+        self.assertEqual(payload["error"]["code"], "INVALID_DISCUSSION_PROMPT")
+
+    def test_discussion_url_is_limited_to_chatgpt(self) -> None:
+        self.assertEqual(normalize_discussion_url("javascript:alert(1)"), "https://chatgpt.com/")
+        self.assertEqual(normalize_discussion_url("https://chatgpt.com/c/123"), "https://chatgpt.com/c/123")
 
     def test_run_review_writes_degraded_artifact_when_broker_unavailable(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
